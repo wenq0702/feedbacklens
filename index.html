@@ -1,0 +1,1427 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="description" content="Explore recurring themes in product reviews and verify the evidence behind them.">
+ <title>FeedbackLens · Review analysis</title>
+ <style>
+:root{color-scheme:light;--ink:#192923;--muted:#506259;--line:#dce5de;--green:#18543e;--paper:#f4f7f4;--lime:#d8f28e;--white:#fff;--shadow:0 5px 18px #16352609}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+.shell{max-width:1240px;margin-inline:auto;padding-inline:26px}
+header{background:#13362b;color:#f0f8ed}
+.nav{display:flex;align-items:center;gap:26px;min-height:68px}
+.nav a{color:inherit;text-decoration:none;font-size:.92rem}
+.nav a:hover{text-decoration:underline}
+.nav .brand{font-size:1.32rem;font-weight:800;letter-spacing:-.055em;margin-right:14px}
+.brand span{color:var(--lime)}
+.nav-spacer{flex:1}
+.nav button{background:transparent;border-color:#85a394;color:white}
+main{padding-bottom:48px}
+.intro{margin-top:30px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding:30px 30px 32px;background:#e7efe3;border-radius:16px;border:1px solid #d9e5d6}
+.intro h1{font-size:clamp(2.05rem,5vw,3.3rem);line-height:1.07;letter-spacing:-.064em;margin:0 0 9px}
+.intro p{margin:0;color:#365044}
+.toolbar,.batch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.batch{justify-content:space-between;margin:9px 0 22px;gap:3px 14px}
+.batch a{color:#205c46;font-size:.88rem;text-underline-offset:3px}
+.status{margin:0;color:var(--muted);font-size:.92rem}
+.status.error{color:#9f2a22}
+button,.button,select,input:not([type=file]):not([type=checkbox]){font:inherit;color:var(--ink);border:1px solid #a1b7a9;background:#fff;border-radius:8px;padding:8px 13px}
+button,.button{cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled),.button:hover{box-shadow:inset 0 0 0 1px currentColor}
+.primary{background:var(--green);border-color:var(--green);color:white}
+button:disabled{cursor:default;opacity:.55}
+:focus-visible{outline:3px solid #3c8e71;outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+input[type=file]:focus-visible+label{outline:3px solid #3c8e71;outline-offset:2px}
+.section-title{font-size:1.3rem;letter-spacing:-.022em;margin:0 0 11px}
+.overview{display:grid;grid-template-columns:1fr 1.1fr;gap:14px;margin-bottom:24px}
+.counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);min-width:0}
+.stat{padding:15px 16px;display:flex;flex-direction:column;justify-content:center;color:var(--muted);font-size:.9rem}
+.stat strong{color:var(--ink);font-size:2rem;line-height:1.1;letter-spacing:-.04em}
+.distribution{padding:15px 18px}
+h3{font-size:1.08rem;margin:0}
+.distribution p{font-size:.88rem;margin:2px 0 7px;color:var(--muted)}
+button.bar-row{display:grid;grid-template-columns:8rem minmax(34px,1fr) 1.5rem;gap:10px;align-items:center;text-align:left;width:100%;border:0;padding:4px 5px;font-size:.86rem}
+.bar-row[aria-pressed=true]{background:#eaf2e8}
+.track{display:block;background:#edf2ee;border-radius:8px;height:7px;overflow:hidden}
+.fill{display:block;height:100%;background:#44836a;border-radius:inherit}
+.bar-row[data-type="Complaint"] .fill{background:#b36a44}.bar-row[data-type="Feature request"] .fill{background:#4d71a3}.bar-row[data-type="Unclear"] .fill{background:#828e8a}
+.bar-value{text-align:right;font-variant-numeric:tabular-nums}
+.workspace{display:grid;grid-template-columns:minmax(300px,.82fr) minmax(0,1.35fr);gap:14px;align-items:start}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px 6px}
+.filters{display:flex;gap:8px;padding:6px 16px 13px;border-bottom:1px solid var(--line)}
+.filters input,.filters select{min-width:0;font-size:.88rem!important}
+.filters input{width:100%}
+button.group{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;gap:10px;padding:12px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;white-space:normal;overflow-wrap:anywhere}
+.group:last-child{border-bottom:0;border-radius:0 0 12px 12px}
+.group[aria-pressed=true]{background:#eaf3e8;box-shadow:inset 4px 0 #36765e}
+.group small,.meta{color:var(--muted);display:block;font-size:.86rem}
+.badge{white-space:nowrap;background:#e9f1eb;padding:3px 8px;border-radius:6px;font-size:.83rem;font-variant-numeric:tabular-nums}
+.detail{padding:18px}
+.detail h2{font-size:1.34rem;line-height:1.2;margin:0 0 4px;overflow-wrap:anywhere}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:7px}
+.controls input,.controls select{min-width:0;max-width:100%;font-size:.88rem!important}
+.controls input{width:13.5rem}
+.controls button,.quote button{font-size:.86rem;padding:5px 9px}
+.edit{margin:12px 0 0}
+details summary{cursor:pointer;color:#205c46;font-size:.9rem;font-weight:600}
+.quote{margin:13px 0 0;padding:12px 14px;background:#f6f8f5;border:1px solid #dce5dc;border-left:3px solid #73a58b;border-radius:8px;overflow-wrap:anywhere}
+.quote p{margin:6px 0}
+.quote mark{background:#e8f3d7;color:inherit}
+.quote details{margin-top:7px}.quote button{margin-top:7px}
+.empty{padding:0 16px;color:var(--muted)}
+@media(max-width:800px){.intro{align-items:flex-start;flex-direction:column}.workspace{grid-template-columns:1fr}}
+@media(max-width:560px){.shell{padding-inline:14px}.nav{gap:10px;min-height:59px}.nav>a:not(.brand){display:none}.intro{margin-top:17px;padding:22px 16px}.overview{grid-template-columns:1fr}.stat{padding:13px}.filters{padding-inline:10px}.distribution{padding-inline:13px}}
+
+/* Dashboard theme */
+:root{
+ --ink:#1d223b;--muted:#585e77;--line:#e2e4f0;--paper:#f5f6fc;
+ --green:#5444cd;--shadow:0 5px 24px #23295a09
+}
+html{scroll-padding-top:20px}
+body{font-family:Inter,system-ui,sans-serif}
+.site-header{background:#11152e;color:#f7f8ff}
+.nav .brand{display:flex;align-items:center;gap:10px;letter-spacing:-.042em}
+.brand-mark{
+ width:24px;height:24px;display:inline-block;border:2px solid #c2b9ff;
+ border-radius:50%;background:radial-gradient(circle,#c7bbff 0 25%,transparent 29% 46%,#8270f5 48% 56%,transparent 60%);
+}
+.nav button{margin-left:auto;border-color:#777b9c;border-radius:8px}
+.intro{
+ position:relative;overflow:hidden;isolation:isolate;align-items:center;gap:32px;
+ margin-top:24px;padding:27px 36px;border-radius:19px;border:0;color:#fff;
+ background:radial-gradient(ellipse at 80% 15%,#5042a0 0,transparent 65%),#1e214a
+}
+.intro::before{
+ content:"";position:absolute;inset:-40% -6% -70% 39%;z-index:-1;pointer-events:none;
+ background:repeating-radial-gradient(circle at 70% 36%,transparent 0 28px,#cfc9ff20 29px 30px,transparent 31px 49px);
+ transform:rotate(-16deg)
+}
+.intro h1{font-size:clamp(2.1rem,5vw,3.65rem);letter-spacing:-.065em}
+.intro p{color:#dfdfff;max-width:38ch}
+.import{padding:15px 17px;border:1px solid #a4a0dd63;border-radius:13px;background:#252451d9;max-width:100%}
+.import h2{font-size:.94rem;margin:0 0 9px}
+.import-help{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:.85rem}
+.import-help a{color:#efedff;text-underline-offset:3px}
+.import .primary{border-color:#c6bcff;background:#c6bcff;color:#241f55;font-weight:720}
+.import #sample{border-color:#9693c2;background:transparent;color:white}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:7px 16px;flex-wrap:wrap;margin:23px 0 10px}
+.section-head h2{margin:0;font-size:1.23rem;letter-spacing:-.03em}
+.section-head button{font-size:.82rem;padding:3px 9px}
+.status{font-size:.83rem;overflow-wrap:anywhere}
+.counts{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:13px}
+.stat{padding:11px 14px;border-top:3px solid #9183e8}
+.stat:nth-child(2){border-top-color:#75a5db}.stat:nth-child(3){border-top-color:#bd795d}.stat:nth-child(4){border-top-color:#9d9fba}
+.stat strong{font-size:1.75rem;margin-bottom:3px}
+.overview{grid-template-columns:1fr 1fr;margin-bottom:0}
+.distribution{padding:13px 15px}
+button.bar-row{grid-template-columns:9.3rem minmax(15px,1fr) 1.5rem}
+.bar-row[aria-pressed=true]{background:#ece9fc}
+.fill{background:#7966de}.track{background:#eeedf6}
+.bar-row[data-type="Praise"] .fill{background:#4b8a75}
+.bar-row[data-type="Complaint"] .fill{background:#ba654e}
+.group[aria-pressed=true]{background:#eeebfc;box-shadow:inset 4px 0 #6955d9}
+.badge{background:#eeecf8}
+.active-filter{margin:6px 16px 9px;color:#4f3ba8;font-size:.87rem}
+[id=groups]{max-height:460px;overflow:auto}
+.quote{background:#f7f7fe;border:1px solid #e8e6f5;border-left:3px solid #9487e9}
+.quote mark{background:#eae5fd}
+details summary{color:#5141a9}
+.quote-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.quote-meta .badge[data-sentiment="Negative"]{background:#f8e9e4;color:#843e30}
+.quote-meta .badge[data-sentiment="Positive"]{background:#e3f1eb;color:#285a4b}
+footer{margin-top:28px;color:var(--muted);font-size:.84rem}
+footer a{color:#5141a9;text-underline-offset:3px}
+button,.button,select,input:not([type=file]):not([type=checkbox]){border-color:#b8b9d1}
+:focus-visible,input[type=file]:focus-visible+label{outline-color:#7b65eb}
+[hidden]{display:none!important}
+@media(max-width:800px){.intro{align-items:flex-start;gap:18px}.intro h1 br{display:none}.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.overview{grid-template-columns:1fr}}
+@media(max-width:560px){.intro{margin-top:15px;padding:18px 14px}.import{padding:11px 10px}.toolbar{gap:6px}.toolbar button,.toolbar .button{padding-inline:8px;font-size:.88rem}button.bar-row{grid-template-columns:8.8rem minmax(16px,1fr) 1.3rem}}
+
+</style>
+</head>
+<body>
+ <header class="site-header"><nav class="shell nav" aria-label="Workspace navigation">
+  <a class="brand" href="#"><span class="brand-mark" aria-hidden="true"></span>FeedbackLens</a>
+  <a href="#overview">Overview</a><a href="#issues">Issue explorer</a>
+  <button id="download" disabled>Export CSV</button>
+ </nav></header>
+ <main class="shell">
+  <section class="intro" aria-labelledby="intro-title">
+   <div class="intro-copy"><h1 id="intro-title">Product review<br>analysis</h1><p>Explore what customers bring up, then read the evidence behind each finding.</p></div>
+   <div class="import">
+    <h2>Choose a review batch</h2>
+    <div class="toolbar" aria-label="Import reviews">
+     <button id="sample">Duolingo sample</button>
+     <input id="file" type="file" accept=".csv,text/csv" aria-label="Upload CSV"><label class="button primary" for="file">Upload CSV</label>
+    </div>
+    <div class="import-help"><a download="feedbacklens-template.csv" href="data:text/csv;charset=utf-8,text%2Crating%0AToo%20many%20ads%20interrupt%20lessons.%2C2%0A">Download CSV template</a>
+     <label id="model-option" hidden><input type="checkbox" id="live"> Use configured model</label></div>
+   </div>
+  </section>
+  <section id="overview" aria-labelledby="overview-title">
+   <div class="section-head"><h2 id="overview-title">Batch overview</h2><p id="status" class="status" role="status">Choose a review batch.</p></div>
+   <div id="counts" class="counts" aria-label="Batch counts"></div>
+   <div class="overview">
+    <div class="panel distribution" aria-labelledby="distribution-title"><h3 id="distribution-title">Feedback by type</h3><p>Select a type to filter the explorer. Reviews can have multiple types.</p><div id="distribution"></div></div>
+    <div class="panel distribution" aria-labelledby="aspects-title"><h3 id="aspects-title">Most mentioned product areas</h3><p>Number of distinct reviews per area in this batch.</p><div id="aspects"></div></div>
+   </div>
+  </section>
+  <section id="issues" aria-labelledby="issues-title">
+   <div class="section-head"><h2 id="issues-title">Issue explorer</h2><button id="reset" type="button" hidden>Clear filters</button></div>
+   <div class="workspace">
+    <section class="list panel" aria-label="Issue groups">
+     <div class="panel-head"><h3>Issue groups</h3><span id="result-count" class="meta"></span></div>
+     <div class="filters"><input type="search" id="query" placeholder="Search groups or reviews" aria-label="Search groups or reviews"><select id="filter" aria-label="Filter by feedback type"><option>All types</option></select></div>
+     <p id="aspect-filter" class="active-filter" hidden></p><div id="groups"></div>
+    </section>
+    <section class="detail panel" aria-label="Group details" id="detail"><p class="empty">Select an issue group to inspect its evidence.</p></section>
+   </div>
+  </section>
+  <footer id="sample-source">
+   <details id="sample-method">
+    <summary>How the Duolingo sample was selected</summary>
+    <p>We randomly sampled 40 reviews from each of the five star ratings in a historical <a href="https://github.com/Teenna-Pachika/info4360-duolingo-reviews" target="_blank" rel="noopener noreferrer">Duolingo Google Play review dataset</a>. We use this balanced batch to show feedback across the rating scale. Counts and proportions describe this batch. The source dataset has a different rating distribution.</p>
+    <p>The site uses keyword rules for labels and TF-IDF cosine similarity to group evidence. Review IDs on screen are local sample IDs. We screen review text for common contact details and links before including it.</p>
+   </details>
+  </footer>
+ </main>
+ <script type="module">
+const kinds = ['Complaint','Feature request','Praise','Unclear'];
+const moods = ['Positive','Negative','Neutral','Mixed'];
+const rules = [
+ ['Speech recognition', /speech|microphone|pronunciation|voice|does not hear|doesn't hear/i],
+ ['Ad frequency', /(?:many|too much|constant|every lesson|interrupt|out of hand).{0,35}\b(?:ads?|advertisements?)\b|\b(?:ads?|advertisements?)\b.{0,40}(?:many|interrupt|every lesson|out of hand)/i],
+ ['Ad content', /pornograph|inappropriate ad|offensive ad/i],
+ ['External advertising', /youtube ad|marketing campaign/i],
+ ['Notifications', /notification|reminder|emails/i],
+ ['Energy and limits', /\benergy\b|\bhearts?\b|limited lives/i],
+ ['Subscription and pricing', /subscription|premium|super duolingo|refund|billing|price|paywall/i],
+ ['Answer checking', /correct answer|says i'm wrong|marked wrong|accept.*answer/i],
+ ['Streaks', /\bstreaks?\b|streak freeze/i],
+ ['App design', /\binterface\b|app icon|user experience/i],
+ ['Course selection', /course selection|language variety|languages to pick|\bchess\b|new course/i],
+ ['Lesson content', /lesson|exercise|course|grammar|vocabulary|learning/i],
+];
+const aspects = rules.map(([label])=>label).concat('Other');
+function parseCSV(csv) {
+ const table=[]; let row=[], field='', quoted=false;
+ for(let i=0;i<csv.length;i++){
+  const ch=csv[i];
+  if(quoted){if(ch==='"' && csv[i+1]==='"'){field+='"';i++;}else if(ch==='"')quoted=false;else field+=ch;continue;}
+  if(ch==='"' && !field){quoted=true;continue;}
+  if(ch===','){row.push(field);field='';continue;}
+  if(ch==='\n'||ch==='\r'){if(ch==='\r'&&csv[i+1]==='\n')i++;row.push(field); if(row.some(x=>x.trim()))table.push(row); row=[];field='';continue;}
+  field+=ch;
+ }
+ if(quoted)throw Error('A quoted CSV field is missing its closing quote.');
+ row.push(field);if(row.some(x=>x.trim()))table.push(row);
+ const header=table.shift()?.map(x=>x.replace(/^\uFEFF/,'').trim().toLowerCase())||[];
+ const ti=header.findIndex(x=>['text','content','review','comment'].includes(x));
+ const si=header.findIndex(x=>['rating','score','stars'].includes(x));
+ if(ti<0)throw Error('Use a CSV with a text, content, review, or comment column.');
+ if(table.length>500)throw Error('Use at most 500 reviews per CSV.');
+ if(table.some(x=>x.length!==header.length))throw Error('A row has a different number of columns from the header.');
+ const result=table.map((cells,i)=>({id:'R'+String(i+1).padStart(3,'0'),text:cells[ti].trim(),rating:([1,2,3,4,5].includes(Number(cells[si]))?Number(cells[si]):null)})).filter(x=>x.text);
+ if(!result.length)throw Error('The CSV contains no review text.');
+ if(result.some(x=>x.text.length>4000))throw Error('Each review must be 4,000 characters or fewer.');
+ return result;
+}
+function baseline(review){
+ const rows=[];
+ const units=review.text.match(/[^.!?;]+[.!?;]*/g)||[review.text];
+ for(const unit of units.flatMap(x=>x.split(/\b(?:but|however)\b/i))){
+  const evidence=unit.trim();if(!evidence)continue;
+  const tags=rules.filter(([,re])=>re.test(evidence)).map(([label])=>label);
+  const neg=/too many|too much|hate|broken|cannot|can't|does not|doesn't|bad|wrong|annoy|harder|fail|interrupt|out of hand|terrible|inappropriate|painful/i.test(evidence);
+  const pos=/\blove\b|\bgreat\b|\bgood\b|helpful|enjoy|excellent|amazing|useful|works well/i.test(evidence);
+  const ask=/please add|i wish|should add|would like|could you add|feature request/i.test(evidence);
+  const types=[...(neg?['Complaint']:[]),...(ask?['Feature request']:[]),...(pos?['Praise']:[])];
+  if(!types.length)types.push('Unclear');
+  const sentiment=neg&&pos?'Mixed':(neg?'Negative':pos?'Positive':'Neutral');
+  for(const aspect of (tags.length?tags:['Other'])) for(const type of types)
+    rows.push({aspect,type,sentiment,evidence});
+ }
+ return rows.slice(0,24);
+}
+function attach(review,findings){
+ if(!Array.isArray(findings)||findings.length>24)throw Error('Invalid findings.');
+ const seen=new Set();
+ return findings.map(f=>{
+   if(!aspects.includes(f.aspect)||!kinds.includes(f.type)||!moods.includes(f.sentiment)||typeof f.evidence!=='string'||!f.evidence.trim()||!review.text.includes(f.evidence))throw Error('A finding has invalid labels or an unsupported quote.');
+   return {...f,reviewId:review.id,text:review.text,rating:review.rating};
+ }).filter(f=>{const k=JSON.stringify([f.aspect,f.type,f.sentiment,f.evidence]);if(seen.has(k))return false;seen.add(k);return true;});
+}
+const stop=new Set('the a an it i in to is of on for and my are but so this was every very have from you me'.split(' '));
+const aliases={advertisements:'ad',advertisement:'ad',ads:'ad',commercials:'ad',lesson:'lesson',lessons:'lesson',interrupts:'interrupt',interruptions:'interrupt',interrupting:'interrupt',notifications:'notification',reminders:'notification',reminder:'notification',microphone:'speech',voice:'speech',pronunciation:'speech',recognition:'speech'};
+function tokens(s){return (s.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(x=>!stop.has(x)).map(x=>aliases[x]||x);}
+function vectors(items){
+ const bags=items.map(f=>{const map=new Map();for(const x of tokens(f.evidence))map.set(x,(map.get(x)||0)+1);return map;});
+ const df=new Map();for(const bag of bags)for(const w of bag.keys())df.set(w,(df.get(w)||0)+1);
+ return bags.map(bag=>{const weighted=[...bag].map(([x,n])=>[x,n*(1+Math.log((1+bags.length)/(1+df.get(x))))]);const norm=Math.hypot(...weighted.map(x=>x[1]))||1;return new Map(weighted.map(([x,z])=>[x,z/norm]));});
+}
+function group(items, threshold=.23) {
+ const vec=vectors(items), groups=[];
+ items.forEach((item,i)=>{
+  const similarity=j=>[...vec[i]].reduce((s,[w,v])=>s+v*(vec[j].get(w)||0),0);
+  let best=null, score=-1;
+  for(const g of groups){
+   if(g.aspect!==item.aspect||g.type!==item.type)continue;
+   const scores=g.indices.map(similarity);
+   const average=scores.reduce((a,b)=>a+b,0)/scores.length;
+   if(Math.min(...scores)>=threshold&&average>score){best=g;score=average;}
+  }
+  if(!best){best={id:'G'+(groups.length+1),name:item.aspect,aspect:item.aspect,type:item.type,indices:[],items:[]};groups.push(best);}
+  best.indices.push(i);best.items.push(item);
+ });
+ return groups.sort((a,b)=>count(b)-count(a)||a.id.localeCompare(b.id));
+}
+const count=g=>new Set(g.items.map(x=>x.reviewId)).size;
+function exportCSV(groups){
+ const safe=x=>{const v=String(x??'');return '"'+(/^[\s]*[=+\-@]|^[\r\n\t]/.test(v)?"'"+v:v).replaceAll('"','""')+'"';};
+ const rows=groups.flatMap(g=>g.items.map(x=>[g.id,g.name,x.reviewId,x.rating,x.type,x.aspect,x.sentiment,x.evidence]));
+ return [['group_id','group_name','review_id','rating','type','aspect','sentiment','evidence'],...rows].map(r=>r.map(safe).join(',')).join('\r\n');
+}
+
+const demo = [
+  {
+    "id": "S001",
+    "text": "this have no personal chat, sometime the comments also didn't add. I chess match there was no microphone 🎙️🎤.",
+    "rating": 1
+  },
+  {
+    "id": "S002",
+    "text": "The worst way to learn a new language. Not efficient at all.",
+    "rating": 1
+  },
+  {
+    "id": "S003",
+    "text": "streakfreezes are so buggy I had one streak freeze available and it told me my streak was reset. numerous times have it told me I had a streak freeze and told me to buy a freeze to save my streak.",
+    "rating": 1
+  },
+  {
+    "id": "S004",
+    "text": "useless",
+    "rating": 1
+  },
+  {
+    "id": "S005",
+    "text": "I'm so caught with this review. On one hand, I find the learning styles easy and effective. On the other hand, I don't enjoy the 5 million notifications and emails every single day that are designed to emotionally manipulate and blackmail you. It's honestly disgusting, and because of all the spam I will not be renewing my plan. I would be willing to change my reviews if that feature ever changed.",
+    "rating": 1
+  },
+  {
+    "id": "S006",
+    "text": "their behavior towards Iranian users is racist and unacceptable. such lack of professionalism and morality doesn't even deserve one star.",
+    "rating": 1
+  },
+  {
+    "id": "S007",
+    "text": "Обновились все курсы, из-за чего пришлось перепроходить отдельные уроки, но если появились новые полезные слова и фразы, то вот новые истории меня конкретно убили. Раньше истории были полностью на изучаемом языке, благодаря чему тренировался слух, а вот новые истории идут с повествованием на русском с ужасной ИИ озвучкой, которая каверкает не только имена героев, но и простые слова, как, например, пикник. После каждой истории всегда дают сопоставить слова, но они неправильно переводятся.",
+    "rating": 1
+  },
+  {
+    "id": "S008",
+    "text": "was using the app to the fullest TILL they updated with this AI bullshi*t. completely ruined it. will do all that I can to avoid AI. it is not something that should be used especially in mass consumption. AI WILL RUIN us.",
+    "rating": 1
+  },
+  {
+    "id": "S009",
+    "text": "if i see an other youtube ad of yours im gonna go insane",
+    "rating": 1
+  },
+  {
+    "id": "S010",
+    "text": "Nice",
+    "rating": 1
+  },
+  {
+    "id": "S011",
+    "text": "i wanted to learn chess but it doesn't have a game review feature after the game ends",
+    "rating": 1
+  },
+  {
+    "id": "S012",
+    "text": "nice",
+    "rating": 1
+  },
+  {
+    "id": "S013",
+    "text": "Duolingo is telling that for one week it is giving free energy but it is asking phonepe and credit cards passwords",
+    "rating": 1
+  },
+  {
+    "id": "S014",
+    "text": "since their move to be \"ai first\" quality and reliability has dropped significantly. this is no longer a company that can be trusted to teach accurately",
+    "rating": 1
+  },
+  {
+    "id": "S015",
+    "text": "best aap",
+    "rating": 1
+  },
+  {
+    "id": "S016",
+    "text": "Though it offers a fun way to learn the language I can't stand the owls symbol on my home page. I was recently in the hospital on oxygen and unable to turn off notifications, by the time I got released a week later I had a ton of notifications and an angry owl glaring at me. Not everyone has a clear mind to turn things off when u are headed to the er to be admitted. just want to recover without being made to feel intimidated from an app. Been trying for years to learn through the app.",
+    "rating": 1
+  },
+  {
+    "id": "S017",
+    "text": "nice👍 aap",
+    "rating": 1
+  },
+  {
+    "id": "S018",
+    "text": "this was a great app a few years ago, I reinstalled and everything is locked behind a pay wall. by using 'energy' instead of hearts you lose energy by answering question, even if it is right, making the app unusable without paying as you can only do 1-2 lessons daily. do not recommend",
+    "rating": 1
+  },
+  {
+    "id": "S019",
+    "text": "I used to have it before and when l download it again all of a sudden l need to pay for xp or l couldn't play and l can't afford that so some parts should be free",
+    "rating": 1
+  },
+  {
+    "id": "S020",
+    "text": "my account not deleted I am so helpless",
+    "rating": 1
+  },
+  {
+    "id": "S021",
+    "text": "you apps my favourite",
+    "rating": 1
+  },
+  {
+    "id": "S022",
+    "text": "غير مفيد",
+    "rating": 1
+  },
+  {
+    "id": "S023",
+    "text": "DELETE ENERGIES",
+    "rating": 1
+  },
+  {
+    "id": "S024",
+    "text": "streaks are what is keeping the users of this app still using it and they're so terribly implemented it's a joke. To this day I can't understand why streaks reset at midnight instead of somewhere around 3am or 4am because some people like doing their lessons before going to sleep and most people sleep after 12am so it would only make sense if they reset while you normally sleep and not when you're awake, the point of a daily streak is doing something from when you wake up until you go to sleep..",
+    "rating": 1
+  },
+  {
+    "id": "S025",
+    "text": "Absolutely dreadful! The only language app where you will end up knowing less than you did before you started!",
+    "rating": 1
+  },
+  {
+    "id": "S026",
+    "text": "I love duolingo",
+    "rating": 1
+  },
+  {
+    "id": "S027",
+    "text": "September 2026 quest.. It has set the target to 65 points for me. Why does it want me to do music lessons to get one quest point? Why deviation from language learning? I am NOT 🚫 going to do any quest points this month..",
+    "rating": 1
+  },
+  {
+    "id": "S028",
+    "text": "uses AI slop instead of actual people, if you even care a little bit about our planet don't use this garbage🙏",
+    "rating": 1
+  },
+  {
+    "id": "S029",
+    "text": "It doesn't get the audio in the speaking exercises, never.",
+    "rating": 1
+  },
+  {
+    "id": "S030",
+    "text": "ゲーム感覚で多言語の勉強ができ、飽きずにコツコツと学べるところは極めて高く評価できる。 しかし、問題の内容や解答に誤りや違和感(意味の通じる範囲で文法のミス、特殊な言い回し、存在しない単語)が目立つ。 ちょっとこの言語気になるな、という感じで遊ぶのは極めて強くおすすめできるが、深く勉強するのは不可能に等しいと思っておいたほうが良い。 ーー追記ーー 回答や問題の誤りは報告できる機能もあるが、実際機能していない。複数回報告した、明確な誤りすらも修正されていない。",
+    "rating": 1
+  },
+  {
+    "id": "S031",
+    "text": "lots of mistakes Will stop using it",
+    "rating": 1
+  },
+  {
+    "id": "S032",
+    "text": "Bogus App without Kannada Options👎",
+    "rating": 1
+  },
+  {
+    "id": "S033",
+    "text": "At the beginning the app was fine but after the whole ai thing it's gotten more annoying to even have installed duo by passes notifications so when I turn them off they still show up so that's fun.... this app has just become an annoying pest that won't go away I do not recommend this app unless you want deal with an AI spamming ads and bombarding you with bs that doesn't even matter. to summarize for people with a short attention span too much ads notifications get annoying.",
+    "rating": 1
+  },
+  {
+    "id": "S034",
+    "text": "Banning people based on nationality? Wow",
+    "rating": 1
+  },
+  {
+    "id": "S035",
+    "text": "please bring an option for malayalam speakers too.",
+    "rating": 1
+  },
+  {
+    "id": "S036",
+    "text": "bro is a menace",
+    "rating": 1
+  },
+  {
+    "id": "S037",
+    "text": "My past review was 5 stars. This is (obviously) no longer the case. Duo has become a greedy AI riddled mess that is disorganized and disheartening for people who enjoyed the gamifed aspect of language learning. I implore you to go find a different learning app, even if it isnt as fun. They flopped and its pathetic to watch the CEO make excuses for his layoffs when we all know hes just another greedy millionare.",
+    "rating": 1
+  },
+  {
+    "id": "S038",
+    "text": "I am deeply disappointed by Duolingo's decision to block Iranian users from taking the Duolingo English Test. This policy punishes students and academic applicants based solely on their nationality and identification documents, regardless of their individual circumstances. I hope Duolingo reconsiders this decision and works toward a solution that supports learners rather than excluding them.",
+    "rating": 1
+  },
+  {
+    "id": "S039",
+    "text": "best",
+    "rating": 1
+  },
+  {
+    "id": "S040",
+    "text": "Your free super trials are scams. The app said it will remind me to cancel 2 days before the free trial ends and before the paid subscription starts, but it did not notify me and proceeded to charge me with the subscription fee without notice. I've sent a request for refund already, and I'm expecting you to fix this asap.",
+    "rating": 1
+  },
+  {
+    "id": "S041",
+    "text": "Doesn't go into details on why certain words are used in certain situations, repetitive lesson that ultimately doesn't lead anywhere",
+    "rating": 2
+  },
+  {
+    "id": "S042",
+    "text": "the app icon currently makes me not want tod do lesson, the plain green is better looking than the tired looking owl after the lesson finish",
+    "rating": 2
+  },
+  {
+    "id": "S043",
+    "text": "good 💯",
+    "rating": 2
+  },
+  {
+    "id": "S044",
+    "text": "So useful app i learn english and korean and so much fun😊",
+    "rating": 2
+  },
+  {
+    "id": "S045",
+    "text": "amazing",
+    "rating": 2
+  },
+  {
+    "id": "S046",
+    "text": "yes I love it and it very interesting👍 😊",
+    "rating": 2
+  },
+  {
+    "id": "S047",
+    "text": "lately you can literally say anything for the flashcards and it will say you are correct. the word doesn't even need to sound remotely similar.",
+    "rating": 2
+  },
+  {
+    "id": "S048",
+    "text": "Love it it's a great platform, just hate that there's so many pornography ads, especially since this is meant for children",
+    "rating": 2
+  },
+  {
+    "id": "S049",
+    "text": "duolingo is good 👍",
+    "rating": 2
+  },
+  {
+    "id": "S050",
+    "text": "I like it but it I can't even repeat what it says it does not hear me when I try to repeat what it says and then it gives me a bad review or a bad rating and I lose my points and I don't like that I don't appreciate that because I'm putting the work and effort into it and then it gives you a bad rating most of the time when you want it what it says it won't repeat it appreciate that when you're learning you should be able to hear and it should be able to hear you correctly",
+    "rating": 2
+  },
+  {
+    "id": "S051",
+    "text": "it's insanely fun for a learning app and learning isn't supposed to be torture so I give this 5 stars",
+    "rating": 2
+  },
+  {
+    "id": "S052",
+    "text": "zyada mushkil nhi h ..thoda zyda mushkil sawal de ..ye sb hume thoda bhuut pehele s ata h",
+    "rating": 2
+  },
+  {
+    "id": "S053",
+    "text": "I swear, if I have to watch the \"poop streaks\" ad for *Duolingo*-itself one more time, I am gonna quit my >1 year streak. (8 months later) yes, the poop streaks and is still in circulation. gross guys.",
+    "rating": 2
+  },
+  {
+    "id": "S054",
+    "text": "It Good For Time But Little Bit Of Issue This App have Repeate Same Word So It Irritateing Me",
+    "rating": 2
+  },
+  {
+    "id": "S055",
+    "text": "don't like it is real",
+    "rating": 2
+  },
+  {
+    "id": "S056",
+    "text": "Cancelled due to too many unskippabke animations in paid version.",
+    "rating": 2
+  },
+  {
+    "id": "S057",
+    "text": "Les notifs de rappel fonctionnent quand elles veulent. Les exercices de japonais sont bcp trop répétitifs, la progression est lente, et il y a quelques erreurs de traduction qui ne sont jamais corrigées.",
+    "rating": 2
+  },
+  {
+    "id": "S058",
+    "text": "fix the bug. i tried logging in three times and still stuck at the same loop of loading",
+    "rating": 2
+  },
+  {
+    "id": "S059",
+    "text": "Add Persian language",
+    "rating": 2
+  },
+  {
+    "id": "S060",
+    "text": "very nice platform for spoken English",
+    "rating": 2
+  },
+  {
+    "id": "S061",
+    "text": "j'arrive jamais à utiliser mon micro et aussi tu progresses mais arrivé aux dernières questions d'une leçon, l'application plante et tu est obligé de recommencer la leçon depuis le début. c'est nul",
+    "rating": 2
+  },
+  {
+    "id": "S062",
+    "text": "the customer service is awful. paid for Max family but people I invited couldn't accept invites. the only way to get hold of the customer service is via email and you get AI generated responses that I already had from Claude (actually Claude was better).",
+    "rating": 2
+  },
+  {
+    "id": "S063",
+    "text": "Avoid, Duolingo is unable to establish that English comes from England and get the name of football wrong. This raises concerns about accuracy 😂",
+    "rating": 2
+  },
+  {
+    "id": "S064",
+    "text": "Just.. not helpful. selected my reasons for learning (travel). all the words and phrases are things like, 'Gorilla', 'The vase is pink', 'there is drama in the museum' and even 'David the carrot'. Nothing that is actually useful abroad, threaded with ads and attempts to get you to pay for more, presumably, all the useful words.",
+    "rating": 2
+  },
+  {
+    "id": "S065",
+    "text": "best",
+    "rating": 2
+  },
+  {
+    "id": "S066",
+    "text": "bad",
+    "rating": 2
+  },
+  {
+    "id": "S067",
+    "text": "it is good but i think they should add writing practice to and teach basic letter first",
+    "rating": 2
+  },
+  {
+    "id": "S068",
+    "text": "this is teaching and learning game",
+    "rating": 2
+  },
+  {
+    "id": "S069",
+    "text": "Coming back to it after a few years off, it's truly amazing how bad the app has gotten. It feels like you have to click 5 buttons and icons, watch an ad (that crashes the app), and decline to install sponsor software twice just to learn a few words. Not only that, but sometimes the questions are not even about the language (like a fill in the blank where you fill in the name of the character that's printed above the box).",
+    "rating": 2
+  },
+  {
+    "id": "S070",
+    "text": "from 2026: new opportunity. it is annoying the intense pressure to subscribe to premium, even hidding real cost (i still dont know if there is a monthly option. to practice legendary even with full energy is not possible to finish it. from 2021:Weak! You have only portuguese-from brazil and dont have portuguese-portugal... and the spanish is the same. i am from europe (speaking portuguese and spanish) trying to learn english and swedish...",
+    "rating": 2
+  },
+  {
+    "id": "S071",
+    "text": "It's so nice app.",
+    "rating": 2
+  },
+  {
+    "id": "S072",
+    "text": "i rated this app 2 stars because this app is not that good at teaching and has ads and energy which drains very fast you can't even use the app more than 15m without installing a widget or watching ads for energy 2 stars for many things to learn and ok ok at teaching.",
+    "rating": 2
+  },
+  {
+    "id": "S073",
+    "text": "so good for learning english",
+    "rating": 2
+  },
+  {
+    "id": "S074",
+    "text": "nice 🙂",
+    "rating": 2
+  },
+  {
+    "id": "S075",
+    "text": "It is a great app for learning languages but duolingo bird is spying me and forcing me to learn spanish please help my family is in danger and duolingo bird forces me to rate 5 stars or else I won't see my family ever again. Don't let it's smile fool you. please stay away from Duolingo unless you're willing to give your soul and everything you have to Duolingo!!!1 update: the energy is sometimes *fixed* to ensure you cannot complete the lesson even when you should be able to",
+    "rating": 2
+  },
+  {
+    "id": "S076",
+    "text": "the updated energy system is better. the first lesson of every section is AWFUL. they just shove a lot of new words at you without any context so you can't use a sentence to get the meaning clear in your mind. and it is EVERY SECTION that does this.",
+    "rating": 2
+  },
+  {
+    "id": "S077",
+    "text": "Its so amazing 🤩 I love it",
+    "rating": 2
+  },
+  {
+    "id": "S078",
+    "text": "not returning till this is fixed. make 2 leagues separating language from chess. its not fair when im learning Latin, I get to 1st in league, leave a 800xp gap between 2nd and I, return next day to see the person who lost 1st place just spammed chess games and gains xp from it, and is now 1st with a 1000 xp gap. its not right to people who actually take time out of their day to learn hard languages. you shouldn't be able to switch to easier alternatives when your losing. do not reccomend until",
+    "rating": 2
+  },
+  {
+    "id": "S079",
+    "text": "it's like a kid's game",
+    "rating": 2
+  },
+  {
+    "id": "S080",
+    "text": "THIS APP GIVES MY FRIENDS RANDOM NAMES WHEN WHERE ON THE SAME LEAGUE BUT ITS GOOD AND ALL",
+    "rating": 2
+  },
+  {
+    "id": "S081",
+    "text": "ok",
+    "rating": 3
+  },
+  {
+    "id": "S082",
+    "text": "it's so helpful",
+    "rating": 3
+  },
+  {
+    "id": "S083",
+    "text": "Needs to update it's lesson plans. can include psychology and puzzles",
+    "rating": 3
+  },
+  {
+    "id": "S084",
+    "text": "this app is very beautiful to learn English and this app installing go say you in English also and Hindi also and other 50 language in the Duolingo download ringtone fast",
+    "rating": 3
+  },
+  {
+    "id": "S085",
+    "text": "good",
+    "rating": 3
+  },
+  {
+    "id": "S086",
+    "text": "I can learn other languages from Duolingo it's so easy and fun",
+    "rating": 3
+  },
+  {
+    "id": "S087",
+    "text": "I give this 3 stars because if i am right, duo says i'm wrong and i can not tell duo 😭😭😭😭😭😭",
+    "rating": 3
+  },
+  {
+    "id": "S088",
+    "text": "I love this app because it teaches me to learn a lot of languages,math, music,and more",
+    "rating": 3
+  },
+  {
+    "id": "S089",
+    "text": "good",
+    "rating": 3
+  },
+  {
+    "id": "S090",
+    "text": "The only problem I have with it is that I dont have the chess feature",
+    "rating": 3
+  },
+  {
+    "id": "S091",
+    "text": "bahut acche se samjha rahe hain",
+    "rating": 3
+  },
+  {
+    "id": "S092",
+    "text": "not enough energy",
+    "rating": 3
+  },
+  {
+    "id": "S093",
+    "text": "Minimum duration you can buy is one year. It's unfair",
+    "rating": 3
+  },
+  {
+    "id": "S094",
+    "text": "it's pretty good",
+    "rating": 3
+  },
+  {
+    "id": "S095",
+    "text": "Stat tracking and teaches you things in order! Also, being able to redo tests helps a lot. Ads are drowning the experience.",
+    "rating": 3
+  },
+  {
+    "id": "S096",
+    "text": "Enséñame comparar fracciones",
+    "rating": 3
+  },
+  {
+    "id": "S097",
+    "text": "please add Setswana we wanna learn Setswana language too please and Shona language 🙏",
+    "rating": 3
+  },
+  {
+    "id": "S098",
+    "text": "good 👍",
+    "rating": 3
+  },
+  {
+    "id": "S099",
+    "text": "this is a fantastic app",
+    "rating": 3
+  },
+  {
+    "id": "S100",
+    "text": "This app is very useful and very easy to learn any language you want . I am trying to learn English in this app and this app helps me to understand English very well",
+    "rating": 3
+  },
+  {
+    "id": "S101",
+    "text": "I wish having a paid subscription allowed me to turn off the gamification. I don't care about gems and trophies; I just want to continue to my next lesson without having to hit continue over and over again to get past all the \"fun\" stuff. I'm paying for a service and should be able to customize it more to my preferences.",
+    "rating": 3
+  },
+  {
+    "id": "S102",
+    "text": "love IT",
+    "rating": 3
+  },
+  {
+    "id": "S103",
+    "text": "great",
+    "rating": 3
+  },
+  {
+    "id": "S104",
+    "text": "very nice Soo cool",
+    "rating": 3
+  },
+  {
+    "id": "S105",
+    "text": "accha hai",
+    "rating": 3
+  },
+  {
+    "id": "S106",
+    "text": "🤗",
+    "rating": 3
+  },
+  {
+    "id": "S107",
+    "text": "The app is alright, sometimes when I'm saying the correct words it'll mark it as wrong, it's only with the microphone. Like it'll tell what the pronunciation is, and I'll say it correctly but then it'll say it's wrong or close.",
+    "rating": 3
+  },
+  {
+    "id": "S108",
+    "text": "i love it",
+    "rating": 3
+  },
+  {
+    "id": "S109",
+    "text": "I am writing to express my disappointment with the removal of the tap-to-define feature on words. Previously, being able to tap a word to see its definition/translation was incredibly helpful for learning new vocabulary in context. Removing this has made the learning process much slower and more frustrating, as I now have to switch to an external dictionary for almost every lesson. Please consider bringing this feature back to improve the user experience.",
+    "rating": 3
+  },
+  {
+    "id": "S110",
+    "text": "it's good for learning plenty of words but not very good for learning conversational Spanish so therefore, not real helpful in the real world or learning mastery of the language. No option for monthly payments if you do want to subscribe, only one time large payment for a year subscription.",
+    "rating": 3
+  },
+  {
+    "id": "S111",
+    "text": "very helpful",
+    "rating": 3
+  },
+  {
+    "id": "S112",
+    "text": "I've never left a review before. For any app or game. I *really* enjoyed this app.. up until it offered the chance for me to take a test and jump ahead. I did well enough, felt like I understood most of it but definitely got a little lucky on one or two. Little did I know that after the jump (from 11 to 30) I would have ZERO chances to reverse it, and am now faced to make a choice between resetting the course to go back to 11 (losing my 5680 XP) or navigating back to the previous section😡",
+    "rating": 3
+  },
+  {
+    "id": "S113",
+    "text": "I am incredibly disappointed with the recent update introducing the new energy system. Duolingo used to be my favorite tool for daily language practice, but this new mechanic completely ruins the learning flow. Instead of encouraging me to study and learn from my mistakes, it penalizes me and abruptly cuts my sessions short, which is deeply frustrating. The previous 3-heart system was much more balanced, fair, and user-friendly. It gave students a reasonable safety net to practice comfortably",
+    "rating": 3
+  },
+  {
+    "id": "S114",
+    "text": "wow",
+    "rating": 3
+  },
+  {
+    "id": "S115",
+    "text": "it's a very great app to learn different languages",
+    "rating": 3
+  },
+  {
+    "id": "S116",
+    "text": "Duolingo I want to learn chess",
+    "rating": 3
+  },
+  {
+    "id": "S117",
+    "text": "best for english learning ❤️🔥💯",
+    "rating": 3
+  },
+  {
+    "id": "S118",
+    "text": "It's a really good app for learning but it can get frustrating to use because the audio won't play and it won't speak imagine you're given a word you've never seen before and you want to press the audio to find out what the correct pronunciation of the word but it doesn't work the audio doesn't play the app deserves at least a 4 star rating but I'm giving it a three because of that critical flaw it has you guys should really fix this issue because it's really frustrating when it occurs",
+    "rating": 3
+  },
+  {
+    "id": "S119",
+    "text": "great app, enjoy it a lot, but an super duolingo add after every damn lesson i finish? jezus thats not gonna make me buy it....",
+    "rating": 3
+  },
+  {
+    "id": "S120",
+    "text": "if this thing won't stalk me I will actually USE THIS",
+    "rating": 3
+  },
+  {
+    "id": "S121",
+    "text": "I love the concept but the ads are super out of hand",
+    "rating": 4
+  },
+  {
+    "id": "S122",
+    "text": "cool interface and great user experience",
+    "rating": 4
+  },
+  {
+    "id": "S123",
+    "text": "The function and purpose of this app is good.",
+    "rating": 4
+  },
+  {
+    "id": "S124",
+    "text": "it says this app were no longer support voive search",
+    "rating": 4
+  },
+  {
+    "id": "S125",
+    "text": "I love Duopingo! it has so many languages to pick from I highly recommend.",
+    "rating": 4
+  },
+  {
+    "id": "S126",
+    "text": "awesome ways to learn with fun on your own time i do not like the streak thing. now un café ou un thé",
+    "rating": 4
+  },
+  {
+    "id": "S127",
+    "text": "trying to learn languages in this app",
+    "rating": 4
+  },
+  {
+    "id": "S128",
+    "text": "it is a good app and it helps me so much for my study language",
+    "rating": 4
+  },
+  {
+    "id": "S129",
+    "text": "it's good app for learning 😌",
+    "rating": 4
+  },
+  {
+    "id": "S130",
+    "text": "if there is no xp or PowerPoint is very good",
+    "rating": 4
+  },
+  {
+    "id": "S131",
+    "text": "I've started this for fun, and then maintaining daily streak was quite addictive, and now I'm playing and learning with this app for more than 2 years. It's quite good.",
+    "rating": 4
+  },
+  {
+    "id": "S132",
+    "text": "❤️",
+    "rating": 4
+  },
+  {
+    "id": "S133",
+    "text": "good",
+    "rating": 4
+  },
+  {
+    "id": "S134",
+    "text": "good app",
+    "rating": 4
+  },
+  {
+    "id": "S135",
+    "text": "very nice and good for all kids😊😃",
+    "rating": 4
+  },
+  {
+    "id": "S136",
+    "text": "great 👍🏽",
+    "rating": 4
+  },
+  {
+    "id": "S137",
+    "text": "good the only downside is preery nuch having to oay for unlimited",
+    "rating": 4
+  },
+  {
+    "id": "S138",
+    "text": "what can I say it's an app that teaches you different languages.",
+    "rating": 4
+  },
+  {
+    "id": "S139",
+    "text": "I am using the app and really enjoy it but the ads are getting ridiculous again. Please design better ads!",
+    "rating": 4
+  },
+  {
+    "id": "S140",
+    "text": "The Strategic Easy Method of Learning any Language, Best level Sequential Fast learning experience from beginner to Advance Skill Improvement.",
+    "rating": 4
+  },
+  {
+    "id": "S141",
+    "text": "really fun",
+    "rating": 4
+  },
+  {
+    "id": "S142",
+    "text": "but is me hamko 25 charge milta he is ke alava mujhe 100 to chahiye the kyu isko hm din me 20 ya 30 minutes hi use kr pate he",
+    "rating": 4
+  },
+  {
+    "id": "S143",
+    "text": "Best app",
+    "rating": 4
+  },
+  {
+    "id": "S144",
+    "text": "equide",
+    "rating": 4
+  },
+  {
+    "id": "S145",
+    "text": "I want to learn full Türkçe but he will not doing this",
+    "rating": 4
+  },
+  {
+    "id": "S146",
+    "text": "not bad just the ads was so longg",
+    "rating": 4
+  },
+  {
+    "id": "S147",
+    "text": "exultant",
+    "rating": 4
+  },
+  {
+    "id": "S148",
+    "text": "It alway makes us play chess.I like this app but I don't like the chess.So I deleted the app from my phone.",
+    "rating": 4
+  },
+  {
+    "id": "S149",
+    "text": "it's good",
+    "rating": 4
+  },
+  {
+    "id": "S150",
+    "text": "A lot of ads for free version, but the learning loop is engaging and fun. It can't be the only tool used to learning a language properly, but it helps to keep the fire for learning going.",
+    "rating": 4
+  },
+  {
+    "id": "S151",
+    "text": "gives toooo many ads",
+    "rating": 4
+  },
+  {
+    "id": "S152",
+    "text": "haven't finished learning the languages yet but it's amazing, duo makes it simple to learn 🥰❤️",
+    "rating": 4
+  },
+  {
+    "id": "S153",
+    "text": "A good app for anyone wanting to learn a new language",
+    "rating": 4
+  },
+  {
+    "id": "S154",
+    "text": "such a good app for English you can use this app any time",
+    "rating": 4
+  },
+  {
+    "id": "S155",
+    "text": "𝙼𝚘𝚜𝚝 𝚏𝚊𝚟𝚘𝚞𝚛𝚒𝚝𝚎 𝚕𝚊𝚗𝚐𝚞𝚊𝚐𝚎 𝚕𝚎𝚊𝚛𝚗𝚒𝚗𝚐 𝚊𝚙𝚙. 𝚃𝚑𝚒𝚜 𝚒𝚜 𝚜𝚢𝚜𝚝𝚎𝚖𝚎𝚍 𝚕𝚒𝚔𝚎 𝚊 𝚐𝚊𝚖𝚎 𝚊𝚗𝚍 𝚎𝚊𝚜𝚢 𝚝𝚘 𝚙𝚕𝚊𝚢❤️",
+    "rating": 4
+  },
+  {
+    "id": "S156",
+    "text": "it is very helpful for everyone. I am learning more or more everyday.",
+    "rating": 4
+  },
+  {
+    "id": "S157",
+    "text": "good",
+    "rating": 4
+  },
+  {
+    "id": "S158",
+    "text": "Do not waste your money buying the subscription. Duo keeps you in preschool FOREVER...",
+    "rating": 4
+  },
+  {
+    "id": "S159",
+    "text": "cool app, helps a lot with my Latin. The only problem I have is the adds. They shove the memberships in your face a LOT and there's an add after every level (which isn't so bad)",
+    "rating": 4
+  },
+  {
+    "id": "S160",
+    "text": "I am saving my time instead of seeing youtube for hours. I thank duolingo for your support",
+    "rating": 4
+  },
+  {
+    "id": "S161",
+    "text": "good",
+    "rating": 5
+  },
+  {
+    "id": "S162",
+    "text": "from these app I can learn languages easily",
+    "rating": 5
+  },
+  {
+    "id": "S163",
+    "text": "Nice efforts",
+    "rating": 5
+  },
+  {
+    "id": "S164",
+    "text": "Its very inspiring speacilly in chess",
+    "rating": 5
+  },
+  {
+    "id": "S165",
+    "text": "this very cool app on play store",
+    "rating": 5
+  },
+  {
+    "id": "S166",
+    "text": "loov this",
+    "rating": 5
+  },
+  {
+    "id": "S167",
+    "text": "very nice 👍🙂",
+    "rating": 5
+  },
+  {
+    "id": "S168",
+    "text": "it the perfect app if you want to learn a new language",
+    "rating": 5
+  },
+  {
+    "id": "S169",
+    "text": "best friend",
+    "rating": 5
+  },
+  {
+    "id": "S170",
+    "text": "i m learning korean and this Is helpful for me I really appreciate this.",
+    "rating": 5
+  },
+  {
+    "id": "S171",
+    "text": "best learning app",
+    "rating": 5
+  },
+  {
+    "id": "S172",
+    "text": "It's great 👍",
+    "rating": 5
+  },
+  {
+    "id": "S173",
+    "text": "very good app",
+    "rating": 5
+  },
+  {
+    "id": "S174",
+    "text": "Super user friendly , engaging , and entirely free to use with no ads means non stop learning . I think its a best place for begginers to learn .",
+    "rating": 5
+  },
+  {
+    "id": "S175",
+    "text": "app is working in super app is very very interesting",
+    "rating": 5
+  },
+  {
+    "id": "S176",
+    "text": "I am learning Japanese",
+    "rating": 5
+  },
+  {
+    "id": "S177",
+    "text": "🙏येंअच्छा ऐप हैं",
+    "rating": 5
+  },
+  {
+    "id": "S178",
+    "text": "its really good for learning stuff like chess or Arabic or anything really but its really good for me to learn stuff now im learning chess its really good for me with chess",
+    "rating": 5
+  },
+  {
+    "id": "S179",
+    "text": "intrested",
+    "rating": 5
+  },
+  {
+    "id": "S180",
+    "text": "great 😃",
+    "rating": 5
+  },
+  {
+    "id": "S181",
+    "text": "love",
+    "rating": 5
+  },
+  {
+    "id": "S182",
+    "text": "better",
+    "rating": 5
+  },
+  {
+    "id": "S183",
+    "text": "amazing helps with my learning",
+    "rating": 5
+  },
+  {
+    "id": "S184",
+    "text": "Good to learn stuff",
+    "rating": 5
+  },
+  {
+    "id": "S185",
+    "text": "It make me speak German so I can speak.tp my bf, thank you duolingo keep it up!",
+    "rating": 5
+  },
+  {
+    "id": "S186",
+    "text": "I love it and I dont know how to get chess in duolingo...",
+    "rating": 5
+  },
+  {
+    "id": "S187",
+    "text": "this is really so good app but one mistake in app, if app energy step down so not working this app, So bad me and I am so boring So remove this step in game and all users enjoying full day this app or not paying with app and so amazing this app I am learning italian language, I am studying this language why Because this language speaking so pretty so elegant just WaO!! pls request remove this energy step in app or paying,Add this request is informed this app Owner pls (per Favore) Thanks,grazie",
+    "rating": 5
+  },
+  {
+    "id": "S188",
+    "text": "is incredible",
+    "rating": 5
+  },
+  {
+    "id": "S189",
+    "text": "🥰",
+    "rating": 5
+  },
+  {
+    "id": "S190",
+    "text": "Learn a language other than your native tongue. Hell they got music lessons, chess lessons and math lessons now. You don't need college for more knowledge. I've been learning Deutsch (German) and Chess on Duolingo for awhile now and it sticks with me.",
+    "rating": 5
+  },
+  {
+    "id": "S191",
+    "text": "it teaches good ,fun,and tells you your mistakes ❤️>you need more practice 💛>good but try again 💚>perfect good job",
+    "rating": 5
+  },
+  {
+    "id": "S192",
+    "text": "I would definitely recommend this if you're wanting to learn any language this helped me learn Russian",
+    "rating": 5
+  },
+  {
+    "id": "S193",
+    "text": "bets learning app ever 🤩",
+    "rating": 5
+  },
+  {
+    "id": "S194",
+    "text": "Excellent",
+    "rating": 5
+  },
+  {
+    "id": "S195",
+    "text": "its so good and i love the methods how oscar teaches chess!",
+    "rating": 5
+  },
+  {
+    "id": "S196",
+    "text": "a great app",
+    "rating": 5
+  },
+  {
+    "id": "S197",
+    "text": "educative",
+    "rating": 5
+  },
+  {
+    "id": "S198",
+    "text": "best way to learn any languages!!",
+    "rating": 5
+  },
+  {
+    "id": "S199",
+    "text": "i totally love this game",
+    "rating": 5
+  },
+  {
+    "id": "S200",
+    "text": "من با یان برنامه کره ای یاد گرفتم خیلی خوبه",
+    "rating": 5
+  }
+];
+
+const get=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+let groups=[], active=null, total=0, seq=0, selectedAspect='';
+const filter=get('filter');
+const query=get('query');
+for(const name of kinds)filter.append(el('option',name));
+function status(message,error=false){const n=get('status');n.textContent=message;n.classList.toggle('error',error);}
+function load(reviews,findings,message,{isDemo=false}={}){
+ get('sample-method').hidden=!isDemo;
+ total=reviews.length;groups=group(findings);
+ const firstIssue=groups.find(g=>g.type==='Complaint'&&g.aspect!=='Other'&&count(g)>1);
+ active=(firstIssue||groups[0])?.id;filter.value='All types';query.value='';selectedAspect='';status(message);render();
+}
+function render(focusId){
+ const summary=get('counts');summary.replaceChildren();
+ const distinct=type=>count({items:groups.filter(g=>g.type===type).flatMap(g=>g.items)});
+ const stats=[[total,'Reviews analyzed'],[groups.length,'Issue groups'],[distinct('Complaint'),'Reviews with complaints'],[distinct('Unclear'),'Reviews with unclear feedback']];
+ for(const [number,label] of stats){
+  const n=el('div',undefined,'stat');n.append(el('strong',String(number)),label);summary.append(n);
+ }
+ const chart=get('distribution');chart.replaceChildren();
+ for(const name of kinds){
+  const value=distinct(name);
+  const button=el('button',undefined,'bar-row');button.dataset.type=name;
+  button.setAttribute('aria-pressed',String(filter.value===name));
+  button.setAttribute('aria-label',name+': '+value+' reviews');
+  const track=el('span',undefined,'track');
+  const fill=el('span',undefined,'fill');
+  fill.style.width=(total?100*value/total:0)+'%';track.append(fill);
+  button.append(el('span',name),track,el('span',String(value),'bar-value'));
+  button.onclick=()=>{filter.value=filter.value===name?'All types':name;render();Array.from(chart.children).find(node=>node.dataset.type===name)?.focus();};
+  chart.append(button);
+ }
+ const aspectPanel=get('aspects');aspectPanel.replaceChildren();
+ const reviewIdsByAspect=new Map();
+ for(const item of groups.flatMap(g=>g.items)){
+  if(item.aspect==='Other')continue;
+  if(!reviewIdsByAspect.has(item.aspect))reviewIdsByAspect.set(item.aspect,new Set());
+  reviewIdsByAspect.get(item.aspect).add(item.reviewId);
+ }
+ const leadingAspects=[...reviewIdsByAspect].sort((a,b)=>b[1].size-a[1].size||a[0].localeCompare(b[0])).slice(0,4);
+ if(!leadingAspects.length)aspectPanel.append(el('p','No specific product areas in this batch.'));
+ for(const [name,reviews] of leadingAspects){
+  const button=el('button',undefined,'bar-row');button.dataset.aspect=name;
+  button.setAttribute('aria-pressed',String(selectedAspect===name));
+  button.setAttribute('aria-label',name+': '+reviews.size+' reviews');
+  const track=el('span',undefined,'track');
+  const fill=el('span',undefined,'fill');
+  fill.style.width=(100*reviews.size/total)+'%';track.append(fill);
+  button.append(el('span',name),track,el('span',String(reviews.size),'bar-value'));
+  button.onclick=()=>{selectedAspect=selectedAspect===name?'':name;render();[...aspectPanel.children].find(node=>node.dataset.aspect===name)?.focus();};
+  aspectPanel.append(button);
+ }
+ get('reset').hidden=!(selectedAspect||query.value||filter.value!=='All types');
+ const aspectFilter=get('aspect-filter');aspectFilter.hidden=!selectedAspect;aspectFilter.textContent=selectedAspect;
+ const list=get('groups');list.replaceChildren();
+ const term=query.value.trim().toLowerCase();
+ const visible=groups.filter(g=>(filter.value==='All types'||g.type===filter.value)&&
+   (!selectedAspect||g.items.some(item=>item.aspect===selectedAspect))&&
+   (!term||[g.name,g.type,g.aspect,...g.items.flatMap(item=>[item.reviewId,item.text])].some(value=>value.toLowerCase().includes(term))));
+ get('result-count').textContent=visible.length+' of '+groups.length;
+ if(!visible.some(g=>g.id===active))active=visible[0]?.id;
+ if(!visible.length)list.append(el('p',total?'No groups match this filter.':'Load reviews to get started.','empty'));
+ for(const g of visible){
+  const b=el('button',undefined,'group');b.dataset.id=g.id;b.setAttribute('aria-pressed',String(g.id===active));
+  const label=el('span');label.append(el('strong',g.name),el('small',g.type));
+  b.append(label,el('span',count(g)+(count(g)===1?' review':' reviews'),'badge'));
+  b.onclick=()=>{active=g.id;render(g.id);};list.append(b);
+ }
+ get('download').disabled=!groups.length;
+ if(focusId)Array.from(list.children).find(n=>n.dataset.id===focusId)?.focus();
+ show(groups.find(g=>g.id===active));
+}
+const action=(label,fn)=>{const b=el('button',label);b.onclick=fn;return b;};
+function show(g){
+ const d=get('detail');d.replaceChildren();
+ if(!g){d.append(el('p','Select an issue group to inspect its evidence.','empty'));return;}
+ d.append(el('h2',g.name),el('span',g.type+' · '+count(g)+(count(g)===1?' distinct review':' distinct reviews'),'meta'));
+ const edit=el('details',undefined,'edit');edit.append(el('summary','Edit this group'));
+ const controls=el('div',undefined,'controls');
+ const name=el('input');name.value=g.name;name.maxLength=80;name.setAttribute('aria-label','Group name');
+ controls.append(name,action('Rename',()=>{if(name.value.trim()){g.name=name.value.trim();render();status('Group renamed.');}}));
+ const alternatives=groups.filter(x=>x!==g&&x.type===g.type);
+ if(alternatives.length){
+  const pick=el('select');pick.setAttribute('aria-label','Group to merge into');pick.append(el('option','Select destination'));
+  pick.options[0].value='';
+  for(const other of alternatives){const option=el('option',other.name+' · '+other.id);option.value=other.id;pick.append(option);}
+  controls.append(pick,action('Merge',()=>{const target=alternatives.find(x=>x.id===pick.value);if(!target)return;target.items.push(...g.items);groups=groups.filter(x=>x!==g);active=target.id;render();status('Groups merged.');}));
+ }
+ edit.append(controls);d.append(edit);
+ for(const item of g.items){
+  const card=el('article',undefined,'quote');
+  const metadata=el('div',undefined,'quote-meta');
+  const sentiment=el('span',item.sentiment,'badge');sentiment.dataset.sentiment=item.sentiment;
+  metadata.append(el('span',item.reviewId,'meta'),el('span',item.rating===null?'No rating':item.rating+'/5 stars','badge'),sentiment);
+  card.append(metadata);
+  const p=el('p');p.append(el('mark',item.evidence));card.append(p);
+  const source=el('details');source.append(el('summary','Read source comment'),el('p',item.text));card.append(source);
+  if(g.items.length>1) card.append(action('Split into new group',()=>{g.items=g.items.filter(x=>x!==item);const id='manual-'+(++seq);groups.push({...g,id,items:[item]});active=id;render();status('Evidence moved to a new group.');}));
+  d.append(card);
+ }
+}
+get('sample').onclick=()=>{
+ seq++;
+ load(demo,demo.flatMap(review=>attach(review,baseline(review))),
+   'Duolingo · '+demo.length+' reviews · Keyword-based analysis',{isDemo:true});
+};
+get('reset').onclick=()=>{selectedAspect='';query.value='';filter.value='All types';render();query.focus();};
+filter.onchange=()=>render();
+query.oninput=()=>render();
+get('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;const request=++seq;e.target.value='';
+ try{
+  if(file.size>2500000)throw Error('Maximum file size: 2.5 MB.');
+  const reviews=parseCSV(await file.text());const live=get('live').checked;
+  let items;
+  if(live){
+   status('Analyzing with the configured model…');
+   const response=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(reviews)});
+   const result=await response.json();if(!response.ok)throw Error(result.error);
+   items=result.flatMap((rows,i)=>attach(reviews[i],rows));
+  }else items=reviews.flatMap(r=>attach(r,baseline(r)));
+  if(seq===request)load(reviews,items,live?'CSV analyzed using the configured model.':'CSV analyzed in your browser using the keyword baseline.');
+ }catch(error){if(seq===request)status(error.message,true);}
+};
+get('download').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([exportCSV(groups)],{type:'text/csv;charset=utf-8'}));
+ const link=el('a');link.href=url;link.download='feedbacklens-groups.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+if(location.hostname==='localhost'||location.hostname==='127.0.0.1'){
+ fetch('/api/status').then(r=>r.json()).then(x=>{if(x.live)get('model-option').hidden=false;}).catch(()=>{});
+}
+get('sample').click();
+</script>
+</body>
+</html>
