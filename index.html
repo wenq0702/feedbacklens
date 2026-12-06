@@ -146,9 +146,12 @@ button,.button,select,input:not([type=file]):not([type=checkbox]){border-color:#
 .filters input{flex-basis:100%}
 .filters select{flex:1;min-width:min(10rem,100%)}
 .bar-row>span:first-child{white-space:normal;overflow-wrap:anywhere}
-.bar-row[data-type="Bug report"] .fill{background:#ba654e}
-.bar-row[data-type="App satisfaction & feedback"] .fill{background:#4b8a75}
+.bar-row[data-type="Requirements"] .fill{background:#ba654e}
+.bar-row[data-type="Rating / appraisal"] .fill{background:#4b8a75}
 footer details+details{margin-top:10px}
+
+.bar-row[data-type="User experience"] .fill{background:#4d71a3}
+.bar-row[data-type="Noise"] .fill{background:#626891}
 
 </style>
 </head>
@@ -175,7 +178,7 @@ footer details+details{margin-top:10px}
    <div class="section-head"><h2 id="overview-title">Batch overview</h2><p id="status" class="status" role="status">Choose a review batch.</p></div>
    <div id="counts" class="counts" aria-label="Batch counts"></div>
    <div class="overview">
-    <div class="panel distribution" aria-labelledby="distribution-title"><h3 id="distribution-title">Feedback by type</h3><p>Choose a type to filter the explorer. A review can contribute to several types.</p><div id="distribution"></div></div>
+    <div class="panel distribution" aria-labelledby="distribution-title"><h3 id="distribution-title">Feedback by category</h3><p>Choose a category to filter the explorer. A review can contribute to several types.</p><div id="distribution"></div></div>
     <div class="panel distribution" aria-labelledby="aspects-title"><h3 id="aspects-title">Most mentioned product areas</h3><p>Number of distinct reviews per area in this batch.</p><div id="aspects"></div></div>
    </div>
   </section>
@@ -184,7 +187,7 @@ footer details+details{margin-top:10px}
    <div class="workspace">
     <section class="list panel" aria-label="Issue groups">
      <div class="panel-head"><h3>Issue groups</h3><span id="result-count" class="meta"></span></div>
-     <div class="filters"><input type="search" id="query" placeholder="Search groups or reviews" aria-label="Search groups or reviews"><select id="filter" aria-label="Filter by feedback type"><option>All types</option></select><select id="subcategory" aria-label="Filter by subcategory"><option value="">All subcategories</option></select></div>
+     <div class="filters"><input type="search" id="query" placeholder="Search groups or reviews" aria-label="Search groups or reviews"><select id="filter" aria-label="Filter by feedback type"><option>All types</option></select><select id="subcategory" aria-label="Filter by feedback code"><option value="">All feedback codes</option></select></div>
      <p id="aspect-filter" class="active-filter" hidden></p><div id="groups"></div>
     </section>
     <section class="detail panel" aria-label="Group details" id="detail"><p class="empty">Select an issue group to inspect its evidence.</p></section>
@@ -193,8 +196,8 @@ footer details+details{margin-top:10px}
   <footer>
    <details id="classification-method">
     <summary>How feedback is classified</summary>
-    <p>The taxonomy follows <a href="https://aclanthology.org/2026.aacl-long.230/" target="_blank" rel="noopener noreferrer">Jain and Anish (2026)</a>. Bug reports and feature requests use quality subcategories such as usability and performance. App satisfaction is marked satisfied or unsatisfied. Product topics, such as streaks and ads, are tracked separately.</p>
-    <p>This site uses its own text rules to assign labels and TF-IDF cosine similarity to group evidence. A review counts toward unclassified segments if at least one segment falls outside the rules.</p>
+    <p>The taxonomy is adapted from the 17 feedback codes in <a href="https://doi.org/10.1109/RE.2013.6636712" target="_blank" rel="noopener noreferrer">Pagano and Maalej (2013)</a>, Tables III and IV. Requirements distinguish bugs, shortcomings, feature requests, content requests, and improvement requests. The other categories cover appraisal, user experience, and community feedback. Noise has its own filter. Product topics, such as streaks and ads, are tracked separately.</p>
+    <p>This site uses its own text rules to assign labels and TF-IDF cosine similarity to group evidence. Unclear marks segments the rules could not assign. The total counts reviews with at least one such segment.</p>
    </details>
    <details id="sample-method">
     <summary>How the Duolingo sample was selected</summary>
@@ -204,21 +207,21 @@ footer details+details{margin-top:10px}
   </footer>
  </main>
  <script type="module">
+// Pagano and Maalej (2013), Tables III–IV. Noise is listed outside the four
+// categories. Unclear is FeedbackLens's fallback for unsupported segments.
 const feedbackTypes = {
- 'Bug report': ['Performance & stability','Usability','Supportability','Privacy & security','Sync & compatibility','Other'],
- 'Feature request': ['Performance & stability','Usability','Supportability','Privacy & security','Sync & compatibility','Other'],
- 'App satisfaction & feedback': ['Satisfied','Unsatisfied'],
+ 'Requirements': ['Shortcoming','Bug report','Feature request','Content request','Improvement request'],
+ 'Rating / appraisal': ['Praise','Dispraise','Promise'],
+ 'User experience': ['Helpfulness','Feature information'],
+ 'Community': ['Other app','Recommendation','Dissuasion','Question','Other feedback','How-to'],
+ 'Noise': ['Noise'],
  'Unclear': ['Unclassified'],
 };
 const kinds = Object.keys(feedbackTypes);
-const subtypes = [...new Set(Object.values(feedbackTypes).flat())];
-const technicalAreas = [
- ['Privacy & security', /privacy|personal data|unauthori[sz]ed|encryption|security|data protection/i],
- ['Sync & compatibility', /\bsync(?:s|ed|ing|hronization)?\b|backup|compatib|multiple devices|across devices|platform support/i],
- ['Performance & stability', /\bcrash\w*\b|\b(?:lag|laggy|lagging|freezing|freezes|frozen|slow|slower|unresponsive)\b|load time|responsiveness|battery drain/i],
- ['Supportability', /customer (?:support|service)|help cent[er]+|documentation|troubleshoot|contact support|live chat|support team/i],
- ['Usability', /\binterface\b|navigation|accessib|screen reader|font size|layout|button|hard to (?:find|use|read)|difficult to (?:find|use|read)/i],
-];
+const subtypes = Object.values(feedbackTypes).flat();
+const typeForTopic = Object.fromEntries(
+ Object.entries(feedbackTypes).flatMap(([type,topics])=>topics.map(topic=>[topic,type]))
+);
 const moods = ['Positive','Negative','Neutral','Mixed'];
 const rules = [
  ['Speech recognition', /speech|microphone|pronunciation|voice|does not hear|doesn't hear/i],
@@ -231,7 +234,7 @@ const rules = [
  ['Answer checking', /correct answer|says i'm wrong|marked wrong|accept.*answer/i],
  ['Streaks', /\bstreaks?\b|streak\s*freez/i],
  ['App design', /\binterface\b|app icon|user experience/i],
- ['Course selection', /course selection|language variety|languages to pick|\bchess\b|new course/i],
+ ['Course selection', /course selection|language variety|languages to pick|\b(?:chess|psychology|puzzles)\b|new course/i],
  ['Lesson content', /lesson|exercise|course|grammar|vocabulary|learning/i],
 ];
 const aspects = rules.map(([label])=>label).concat('Other');
@@ -258,6 +261,58 @@ function parseCSV(csv) {
  if(result.some(x=>x.text.length>4000))throw Error('Each review must be 4,000 characters or fewer.');
  return result;
 }
+const requestPattern = /\b(?:please (?:add|include|improve|fix|bring|allow)|i wish|i (?:want|hope) (?:you|it)|should (?:add|include|allow|improve|fix|bring)|(?:could|can|would) you (?:add|include|improve|fix|bring|allow)|(?:can|could) include|would like|feature request|needs? to (?:add|include|update|improve|fix)|bring back)\b/i;
+const bugPattern = /\b(?:buggy|bugs?|crash(?:es|ed|ing)?|broken|glitch(?:es|y)?|stopped working|won['’]t (?:load|open|start|sync|respond)|(?:doesn['’]t|does not) (?:work|load|open|sync|hear|recognize)|(?:can['’]t|cannot) (?:open|load|start|log in|sign in|sync)|not responding|marked (?:wrong|incorrect)|lost my streak|streak was reset|error (?:message|code))\b/i;
+const negativePattern = /\b(?:too many|too much|hate|useless|awful|worst|disappoint(?:ed|ing)?|annoy\w*|disgusting|bad|wrong|terrible|inappropriate|painful|out of hand|interrupt\w*|paywall|repetitive|too slow|hard to use|too expensive|overpriced|no longer support\w*)\b|\b(?:not|don['’]t|didn['’]t|do not)\s+(?:enjoy|like|love|good|helpful|useful)\b/i;
+const positivePattern = /\b(?:love|great|good|helpful|enjoy\w*|excellent|amazing|useful|nice|best|works well|effective)\b/i;
+const negatedPraise = /\b(?:not|don['’]t|didn['’]t|do not|never)\s+(?:enjoy\w*|like|love|good|helpful|useful|effective)\b/gi;
+const fieldCues = {
+ content: /\b(?:course(?:s)?|lessons?|language(?:s)?|vocabulary|stories|content|psychology|puzzles|chess|exercises)\b/i,
+ contentObject: /\b(?:add|include|offer|provide|bring back)\b.{0,65}\b(?:courses?|lessons?|languages?|vocabulary|stories|content|psychology|puzzles|chess|exercises)\b/i,
+ improve: /\b(?:improve|fix|update|reduce|remove|fewer|less|faster|easier|more responsive)\b/i,
+ specific: /\b(?:ads?|advertisements?|battery|button|login|sync|layout|font|timer|audio|menu|speed|performance|screen|interface|help center|subscription)\b/i
+};
+
+function codeSegment(evidence, productAreas) {
+ const bug=bugPattern.test(evidence);
+ const request=requestPattern.test(evidence);
+ const negative=negativePattern.test(evidence);
+ const positive=positivePattern.test(evidence.replace(negatedPraise,''));
+ const concrete=productAreas.length>0||fieldCues.specific.test(evidence);
+ const sentiment=positive&&negative?'Mixed':positive?'Positive':negative||bug?'Negative':'Neutral';
+ const topics=[];
+ if(bug)topics.push('Bug report');
+ if(request){
+  if(fieldCues.contentObject.test(evidence)||(!fieldCues.improve.test(evidence)&&fieldCues.content.test(evidence)&&/\b(?:more|new|missing)\b/i.test(evidence)))topics.push('Content request');
+  else if(fieldCues.improve.test(evidence))topics.push('Improvement request');
+  else topics.push('Feature request');
+ }
+ if(negative&&!bug&&!request)topics.push(concrete?'Shortcoming':'Dispraise');
+ if(positive)topics.push('Praise');
+
+ const communityCues = [
+  ['Dissuasion', /\b(?:don['’]t|do not|never|wouldn['’]t)\s+(?:download|install|buy|recommend)\b|\bavoid (?:this app|downloading|buying)\b/i],
+  ['Recommendation', /\b(?:highly recommend|would recommend|i recommend|you should (?:download|install|try)|worth (?:downloading|installing))\b/i],
+  ['Other app', /\b(?:better than|worse than|switched (?:to|from)|instead of|compared (?:to|with))\b[^.!?]{0,50}\b(?:another app|other apps|babbel|memrise|busuu|rosetta stone|lingodeer|quizlet)\b/i],
+  ['Question', /\b(?:how (?:do|can|should) i|where (?:do|can) i|why (?:is|does|did)|what (?:does|is|happened))\b/i],
+  ['Other feedback', /\b(?:other (?:reviews?|reviewers|comments?)|previous (?:review|comment)|agree with (?:the|other|another) (?:review|reviewers?))\b/i],
+  ['How-to', /\b(?:to .{2,45},\s*(?:tap|open|go to|select|click)|first (?:tap|open|go to|select|click)|you can fix .{1,35} by)\b/i],
+ ];
+ for(const [topic,pattern] of communityCues)if(pattern.test(evidence))topics.push(topic);
+ if(/\b(?:if|when|once)\b/i.test(evidence)&&/\b(?:five stars|5 stars|change my (?:rating|review)|raise my rating|give.{0,12}stars)\b/i.test(evidence)){
+  topics.push('Promise');
+ }
+ if(/\b(?:helps? me|helped me|helpful for|useful for|i use it to)\b/i.test(evidence))topics.push('Helpfulness');
+ if(!bug&&!request&&!negative&&!positive&&concrete&&/\b(?:has|offers|lets you|you can|includes|supports)\b/i.test(evidence)&&!topics.includes('Question')){
+  topics.push('Feature information');
+ }
+ if(!topics.length){
+  const isNoise=/^[\p{P}\p{S}\s]+$/u.test(evidence)||/^(.)\1{4,}$/u.test(evidence);
+  topics.push(isNoise?'Noise':'Unclassified');
+ }
+ return [...new Set(topics)].map(subtype=>({type:typeForTopic[subtype],subtype,sentiment}));
+}
+
 function baseline(review){
  const findings=[];
  const units=review.text.match(/[^.!?;]+[.!?;]*/g)||[review.text];
@@ -265,25 +320,13 @@ function baseline(review){
   const evidence=segment.trim();
   if(!evidence)continue;
   const productAreas=rules.filter(([,pattern])=>pattern.test(evidence)).map(([label])=>label);
-  const qualityAreas=technicalAreas.filter(([,pattern])=>pattern.test(evidence)).map(([label])=>label);
-  const qualityTags=qualityAreas.length?qualityAreas:['Other'];
-  const request=/\b(?:please (?:add|include|improve|fix|bring|allow)|i wish|i (?:want|hope) (?:you|it)|should (?:add|include|allow|improve|fix|bring)|(?:could|can|would) you (?:add|include|improve|fix|bring|allow)|(?:can|could) include|would like|feature request|needs? to (?:add|include|update|improve|fix)|bring back)\b/i.test(evidence);
-  const bug=/\b(?:buggy|bugs?|crash(?:es|ed|ing)?|broken|glitch(?:es|y)?|stopped working|won['’]t (?:load|open|start|sync|respond)|(?:doesn['’]t|does not) (?:work|load|open|sync|hear|recognize)|(?:can['’]t|cannot) (?:open|load|start|log in|sign in|sync)|not responding|marked wrong|lost my streak|streak was reset|error(?: message| code)?)\b/i.test(evidence);
-  const negative=/\b(?:too many|too much|hate|useless|awful|worst|disappoint(?:ed|ing)?|annoy\w*|disgusting|bad|wrong|terrible|inappropriate|painful|out of hand|interrupt\w*|paywall)\b|\b(?:not|don['’]t|didn['’]t|do not)\s+(?:enjoy|like|love|good|helpful|useful)\b/i.test(evidence);
-  const positive=/\b(?:love|great|good|helpful|enjoy\w*|excellent|amazing|useful|nice|best|works well|effective)\b/i.test(evidence.replace(/\b(?:not|don['’]t|didn['’]t|do not|never)\s+(?:enjoy\w*|like|love|good|helpful|useful|effective)\b/gi,''));
-  const sentiment=positive&&negative?'Mixed':positive?'Positive':negative?'Negative':'Neutral';
-  const labels=[];
-  if(bug)for(const subtype of qualityTags)labels.push({type:'Bug report',subtype,sentiment});
-  if(request)for(const subtype of qualityTags)labels.push({type:'Feature request',subtype,sentiment});
-  if(positive)labels.push({type:'App satisfaction & feedback',subtype:'Satisfied',sentiment:'Positive'});
-  if(negative&&!bug&&!request)labels.push({type:'App satisfaction & feedback',subtype:'Unsatisfied',sentiment:'Negative'});
-  if(!labels.length)labels.push({type:'Unclear',subtype:'Unclassified',sentiment:'Neutral'});
+  const labels=codeSegment(evidence,productAreas);
   for(const aspect of (productAreas.length?productAreas:['Other'])){
    for(const label of labels)findings.push({...label,aspect,evidence});
   }
  }
  if(!findings.length&&review.text.trim())findings.push({type:'Unclear',subtype:'Unclassified',sentiment:'Neutral',aspect:'Other',evidence:review.text.trim()});
- // Preserve classified findings before retaining ambiguous fragments in long reviews.
+ // Retain actionable findings before unmatched fragments when a review reaches the cap.
  return [...findings.filter(f=>f.type!=='Unclear'),...findings.filter(f=>f.type==='Unclear')].slice(0,24);
 }
 function attach(review,findings){
@@ -1339,17 +1382,17 @@ function status(message,error=false){const n=get('status');n.textContent=message
 function load(reviews,findings,message,{isDemo=false}={}){
  get('sample-method').hidden=!isDemo;
  total=reviews.length;groups=group(findings);
- const firstIssue=groups.find(g=>g.type==='Bug report'&&g.aspect!=='Other');
+ const firstIssue=groups.find(g=>g.subtype==='Bug report'&&g.aspect!=='Other');
  active=(firstIssue||groups[0])?.id;filter.value='All types';subtypeFilter.value='';query.value='';selectedAspect='';status(message);render();
 }
 function render(focusId){
  const currentSubtype=subtypeFilter.value;
  const allowedSubtypes=feedbackTypes[filter.value]||subtypes;
- subtypeFilter.replaceChildren(new Option('All subcategories',''),...allowedSubtypes.map(name=>new Option(name,name)));
+ subtypeFilter.replaceChildren(new Option('All feedback codes',''),...allowedSubtypes.map(name=>new Option(name,name)));
  subtypeFilter.value=allowedSubtypes.includes(currentSubtype)?currentSubtype:'';
  const summary=get('counts');summary.replaceChildren();
  const distinct=type=>count({items:groups.filter(g=>g.type===type).flatMap(g=>g.items)});
- const stats=[[total,'Reviews analyzed'],[groups.length,'Issue groups'],[distinct('Bug report'),'Reviews reporting bugs'],[distinct('Unclear'),'Reviews with unclassified segments']];
+ const stats=[[total,'Reviews analyzed'],[groups.length,'Issue groups'],[count({items:groups.filter(g=>g.subtype==='Bug report').flatMap(g=>g.items)}),'Reviews reporting bugs'],[distinct('Unclear'),'Reviews with unclassified segments']];
  for(const [number,label] of stats){
   const n=el('div',undefined,'stat');n.append(el('strong',String(number)),label);summary.append(n);
  }
