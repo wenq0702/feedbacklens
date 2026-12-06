@@ -55,6 +55,7 @@ button.bar-row{display:grid;grid-template-columns:8rem minmax(34px,1fr) 1.5rem;g
 .filters{display:flex;gap:8px;padding:6px 16px 13px;border-bottom:1px solid var(--line)}
 .filters input,.filters select{min-width:0;font-size:.88rem!important}
 .filters input{width:100%}
+.general-heading{margin:0;padding:12px 16px;border-bottom:1px solid var(--line);color:var(--muted);font-size:.85rem}
 button.group{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;gap:10px;padding:12px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;white-space:normal;overflow-wrap:anywhere}
 .group:last-child{border-bottom:0;border-radius:0 0 12px 12px}
 .group[aria-pressed=true]{background:#eaf3e8;box-shadow:inset 4px 0 #36765e}
@@ -152,7 +153,6 @@ footer details+details{margin-top:10px}
 
 .bar-row[data-type="User experience"] .fill{background:#4d71a3}
 .bar-row[data-type="Noise"] .fill{background:#626891}
-
 </style>
 </head>
 <body>
@@ -197,7 +197,7 @@ footer details+details{margin-top:10px}
    <details id="classification-method">
     <summary>How feedback is classified</summary>
     <p>The taxonomy is adapted from the 17 feedback codes in <a href="https://doi.org/10.1109/RE.2013.6636712" target="_blank" rel="noopener noreferrer">Pagano and Maalej (2013)</a>, Tables III and IV. Requirements distinguish bugs, shortcomings, feature requests, content requests, and improvement requests. The other categories cover appraisal, user experience, and community feedback. Noise has its own filter. Product topics, such as streaks and ads, are tracked separately.</p>
-    <p>This site uses its own text rules to assign labels and TF-IDF cosine similarity to group evidence. Unclear marks segments the rules could not assign. The total counts reviews with at least one such segment.</p>
+    <p>This site uses its own text rules to assign labels and TF-IDF cosine similarity to group evidence about specific product areas. General feedback is grouped by feedback code. Needs review collects segments with no identified area or code. The Unclear total counts reviews with at least one unclassified segment.</p>
    </details>
    <details id="sample-method">
     <summary>How the Duolingo sample was selected</summary>
@@ -223,18 +223,22 @@ const typeForTopic = Object.fromEntries(
  Object.entries(feedbackTypes).flatMap(([type,topics])=>topics.map(topic=>[topic,type]))
 );
 const moods = ['Positive','Negative','Neutral','Mixed'];
+const repetition = /\b(?:repetitive|(?:repeat(?:s|ed|ing)?|repeate)\s+(?:the\s+)?same\s+(?:words?|questions?|exercises?|lessons?|sentences?)|same\s+(?:words?|questions?|exercises?|lessons?|sentences?)\s+(?:over and over|again and again))\b/i;
 const rules = [
  ['Speech recognition', /speech|microphone|pronunciation|voice|does not hear|doesn't hear/i],
- ['Ad frequency', /(?:many|too much|constant|every lesson|interrupt|out of hand).{0,35}\b(?:ads?|advertisements?)\b|\b(?:ads?|advertisements?)\b.{0,40}(?:many|interrupt|every lesson|out of hand)/i],
+ ['Ad frequency', /(?:many|too much|constant|every lesson|interrupt|out of hand).{0,35}\b(?:ads?|advertisements?)\b|\b(?:ads?|advertisements?)\b.{0,40}(?:many|interrupt|every lesson|out of hand|drown|spam|(?:too|so)\s+long+)|\bspam\w*\s+(?:ads|advertisements)\b/i],
  ['Ad content', /pornograph|inappropriate ad|offensive ad/i],
  ['External advertising', /youtube ad|marketing campaign/i],
  ['Notifications', /notification|reminder|emails/i],
  ['Energy and limits', /\benergy\b|\bhearts?\b|limited lives/i],
- ['Subscription and pricing', /subscription|premium|super duolingo|refund|billing|price|paywall/i],
+ ['Subscription and pricing', /subscription|premium|super duolingo|refund|billing|price|paywall|\b(?:free trial|super trials?|paid for (?:max|super)|minimum duration you can buy)\b/i],
  ['Answer checking', /correct answer|says i'm wrong|marked wrong|accept.*answer/i],
  ['Streaks', /\bstreaks?\b|streak\s*freez/i],
- ['App design', /\binterface\b|app icon|user experience/i],
- ['Course selection', /course selection|language variety|languages to pick|\b(?:chess|psychology|puzzles)\b|new course/i],
+ ['App design', /\binterface\b|app icon|user experience|\bowl(?:['’]s|s)?\s+symbol\b/i],
+ ['Course selection', /course selection|language variety|languages to pick|\b(?:chess|psychology|puzzles)\b|new course|\b(?:add|include|offer)\s+(?:[\p{L}-]+\s+){0,3}(?:language|course)\b/iu],
+ ['Exercise repetition', repetition],
+ ['Sign-in and loading', /\b(?:log\s?in|logging in|sign[ -]?in|stuck at .{0,25}loading|loading (?:screen|loop))\b/i],
+ ['Use of AI', /\b(?:ai|artificial intelligence)\b/i],
  ['Lesson content', /lesson|exercise|course|grammar|vocabulary|learning/i],
 ];
 const aspects = rules.map(([label])=>label).concat('Other');
@@ -261,11 +265,11 @@ function parseCSV(csv) {
  if(result.some(x=>x.text.length>4000))throw Error('Each review must be 4,000 characters or fewer.');
  return result;
 }
-const requestPattern = /\b(?:please (?:add|include|improve|fix|bring|allow)|i wish|i (?:want|hope) (?:you|it)|should (?:add|include|allow|improve|fix|bring)|(?:could|can|would) you (?:add|include|improve|fix|bring|allow)|(?:can|could) include|would like|feature request|needs? to (?:add|include|update|improve|fix)|bring back)\b/i;
+const requestPattern = /\b(?:please (?:add|include|improve|fix|bring|allow)|i wish|i (?:want|hope) (?:you|it)|should (?:add|include|allow|improve|fix|bring)|(?:could|can|would) you (?:add|include|improve|fix|bring|allow)|(?:can|could) include|would like|feature request|needs? to (?:add|include|update|improve|fix)|bring back)\b|^add\b/i;
 const bugPattern = /\b(?:buggy|bugs?|crash(?:es|ed|ing)?|broken|glitch(?:es|y)?|stopped working|won['’]t (?:load|open|start|sync|respond)|(?:doesn['’]t|does not) (?:work|load|open|sync|hear|recognize)|(?:can['’]t|cannot) (?:open|load|start|log in|sign in|sync)|not responding|marked (?:wrong|incorrect)|lost my streak|streak was reset|error (?:message|code))\b/i;
-const negativePattern = /\b(?:too many|too much|hate|useless|awful|worst|disappoint(?:ed|ing)?|annoy\w*|disgusting|bad|wrong|terrible|inappropriate|painful|out of hand|interrupt\w*|paywall|repetitive|too slow|hard to use|too expensive|overpriced|no longer support\w*)\b|\b(?:not|don['’]t|didn['’]t|do not)\s+(?:enjoy|like|love|good|helpful|useful)\b/i;
-const positivePattern = /\b(?:love|great|good|helpful|enjoy\w*|excellent|amazing|useful|nice|best|works well|effective)\b/i;
-const negatedPraise = /\b(?:not|don['’]t|didn['’]t|do not|never)\s+(?:enjoy\w*|like|love|good|helpful|useful|effective)\b/gi;
+const negativePattern = /\b(?:too many|too much|hate|useless|awful|worst|disappoint(?:ed|ing)?|annoy\w*|irritat\w*|disgusting|bad|wrong|terrible|dreadful|inappropriate|painful|out of hand|interrupt\w*|paywall|repetitive|too slow|hard to use|too expensive|overpriced|no longer support\w*)\b|\b(?:not|don['’]t|didn['’]t|do not)\s+(?:enjoy|like|love|good|helpful|useful)\b/i;
+const positivePattern = /\b(?:love|great|good|helpful|enjoy\w*|excellent|amazing|useful|nice|best|fantastic|favou?rite|works well|effective|i like (?:it|this|the))\b/i;
+const negatedPraise = /\b(?:not|don['’]t|didn['’]t|do not|never)\s+(?:enjoy\w*|like|love|good|helpful|useful|effective|fantastic)\b/gi;
 const fieldCues = {
  content: /\b(?:course(?:s)?|lessons?|language(?:s)?|vocabulary|stories|content|psychology|puzzles|chess|exercises)\b/i,
  contentObject: /\b(?:add|include|offer|provide|bring back)\b.{0,65}\b(?:courses?|lessons?|languages?|vocabulary|stories|content|psychology|puzzles|chess|exercises)\b/i,
@@ -345,6 +349,7 @@ function vectors(items){
  const df=new Map();for(const bag of bags)for(const w of bag.keys())df.set(w,(df.get(w)||0)+1);
  return bags.map(bag=>{const weighted=[...bag].map(([x,n])=>[x,n*(1+Math.log((1+bags.length)/(1+df.get(x))))]);const norm=Math.hypot(...weighted.map(x=>x[1]))||1;return new Map(weighted.map(([x,z])=>[x,z/norm]));});
 }
+const generalGroupNames={Praise:'General praise',Dispraise:'General criticism',Unclassified:'Needs review',Noise:'Noise'};
 function group(items, threshold=.23) {
  const vec=vectors(items), groups=[];
  items.forEach((item,i)=>{
@@ -352,14 +357,19 @@ function group(items, threshold=.23) {
   let best=null, score=-1;
   for(const g of groups){
    if(g.aspect!==item.aspect||g.type!==item.type||g.subtype!==item.subtype)continue;
+   if(item.aspect==='Other'){best=g;break;}
    const scores=g.indices.map(similarity);
    const average=scores.reduce((a,b)=>a+b,0)/scores.length;
    if(Math.min(...scores)>=threshold&&average>score){best=g;score=average;}
   }
-  if(!best){best={id:'G'+(groups.length+1),name:item.aspect,aspect:item.aspect,type:item.type,subtype:item.subtype,indices:[],items:[]};groups.push(best);}
+  if(!best){
+   const name=item.aspect==='Other'?(generalGroupNames[item.subtype]||item.subtype+' · area unspecified'):item.aspect;
+   best={id:'G'+(groups.length+1),name,aspect:item.aspect,type:item.type,subtype:item.subtype,indices:[],items:[]};
+   groups.push(best);
+  }
   best.indices.push(i);best.items.push(item);
  });
- return groups.sort((a,b)=>count(b)-count(a)||a.id.localeCompare(b.id));
+ return groups.sort((a,b)=>Number(a.aspect==='Other')-Number(b.aspect==='Other')||count(b)-count(a)||a.id.localeCompare(b.id));
 }
 const count=g=>new Set(g.items.map(x=>x.reviewId)).size;
 function exportCSV(groups){
@@ -367,7 +377,6 @@ function exportCSV(groups){
  const rows=groups.flatMap(g=>g.items.map(x=>[g.id,g.name,x.reviewId,x.rating,x.type,x.subtype,x.aspect,x.sentiment,x.evidence]));
  return [['group_id','group_name','review_id','rating','type','subcategory','aspect','sentiment','evidence'],...rows].map(r=>r.map(safe).join(',')).join('\r\n');
 }
-
 const demo = [
   {
     "id": "S001",
@@ -1370,7 +1379,6 @@ const demo = [
     "rating": 5
   }
 ];
-
 const get=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 let groups=[], active=null, total=0, seq=0, selectedAspect='';
@@ -1433,14 +1441,17 @@ function render(focusId){
  const aspectFilter=get('aspect-filter');aspectFilter.hidden=!selectedAspect;aspectFilter.textContent=selectedAspect;
  const list=get('groups');list.replaceChildren();
  const term=query.value.trim().toLowerCase();
+ const matchesReview=item=>[item.reviewId,item.text].some(value=>value.toLowerCase().includes(term));
  const visible=groups.filter(g=>(filter.value==='All types'||g.type===filter.value)&&
    (!subtypeFilter.value||g.subtype===subtypeFilter.value)&&
    (!selectedAspect||g.items.some(item=>item.aspect===selectedAspect))&&
-   (!term||[g.name,g.type,g.subtype,g.aspect,...g.items.flatMap(item=>[item.reviewId,item.text])].some(value=>value.toLowerCase().includes(term))));
+   (!term||[g.name,g.type,g.subtype].some(value=>value.toLowerCase().includes(term))||g.items.some(matchesReview)));
  get('result-count').textContent=visible.length+' of '+groups.length;
  if(!visible.some(g=>g.id===active))active=visible[0]?.id;
  if(!visible.length)list.append(el('p',total?'No groups match this filter.':'Load reviews to get started.','empty'));
+ const firstGeneral=visible.find(g=>g.aspect==='Other');
  for(const g of visible){
+  if(g===firstGeneral)list.append(el('h4','Feedback without a product area','general-heading'));
   const b=el('button',undefined,'group');b.dataset.id=g.id;b.setAttribute('aria-pressed',String(g.id===active));
   const label=el('span');label.append(el('strong',g.name),el('small',g.type+' · '+g.subtype));
   b.append(label,el('span',count(g)+(count(g)===1?' review':' reviews'),'badge'));
@@ -1448,10 +1459,10 @@ function render(focusId){
  }
  get('download').disabled=!groups.length;
  if(focusId)Array.from(list.children).find(n=>n.dataset.id===focusId)?.focus();
- show(groups.find(g=>g.id===active));
+ show(groups.find(g=>g.id===active),term?matchesReview:null);
 }
 const action=(label,fn)=>{const b=el('button',label);b.onclick=fn;return b;};
-function show(g){
+function show(g,matchesReview){
  const d=get('detail');d.replaceChildren();
  if(!g){d.append(el('p','Select an issue group to inspect its evidence.','empty'));return;}
  d.append(el('h2',g.name),el('span',g.type+' · '+g.subtype+' · '+count(g)+(count(g)===1?' distinct review':' distinct reviews'),'meta'));
@@ -1467,7 +1478,8 @@ function show(g){
   controls.append(pick,action('Merge',()=>{const target=alternatives.find(x=>x.id===pick.value);if(!target)return;target.items.push(...g.items);groups=groups.filter(x=>x!==g);active=target.id;render();status('Groups merged.');}));
  }
  edit.append(controls);d.append(edit);
- for(const item of g.items){
+ const items=matchesReview?[...g.items].sort((a,b)=>Number(matchesReview(b))-Number(matchesReview(a))):g.items;
+ for(const item of items){
   const card=el('article',undefined,'quote');
   const metadata=el('div',undefined,'quote-meta');
   const sentiment=el('span',item.sentiment,'badge');sentiment.dataset.sentiment=item.sentiment;
