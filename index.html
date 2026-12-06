@@ -141,6 +141,15 @@ button,.button,select,input:not([type=file]):not([type=checkbox]){border-color:#
 @media(max-width:800px){.intro{align-items:flex-start;gap:18px}.intro h1 br{display:none}.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.overview{grid-template-columns:1fr}}
 @media(max-width:560px){.intro{margin-top:15px;padding:18px 14px}.import{padding:11px 10px}.toolbar{gap:6px}.toolbar button,.toolbar .button{padding-inline:8px;font-size:.88rem}button.bar-row{grid-template-columns:8.8rem minmax(16px,1fr) 1.3rem}}
 
+/* Keep all taxonomy controls readable at both viewport sizes. */
+.filters{flex-wrap:wrap}
+.filters input{flex-basis:100%}
+.filters select{flex:1;min-width:min(10rem,100%)}
+.bar-row>span:first-child{white-space:normal;overflow-wrap:anywhere}
+.bar-row[data-type="Bug report"] .fill{background:#ba654e}
+.bar-row[data-type="App satisfaction & feedback"] .fill{background:#4b8a75}
+footer details+details{margin-top:10px}
+
 </style>
 </head>
 <body>
@@ -166,7 +175,7 @@ button,.button,select,input:not([type=file]):not([type=checkbox]){border-color:#
    <div class="section-head"><h2 id="overview-title">Batch overview</h2><p id="status" class="status" role="status">Choose a review batch.</p></div>
    <div id="counts" class="counts" aria-label="Batch counts"></div>
    <div class="overview">
-    <div class="panel distribution" aria-labelledby="distribution-title"><h3 id="distribution-title">Feedback by type</h3><p>Select a type to filter the explorer. Reviews can have multiple types.</p><div id="distribution"></div></div>
+    <div class="panel distribution" aria-labelledby="distribution-title"><h3 id="distribution-title">Feedback by type</h3><p>Choose a type to filter the explorer. A review can contribute to several types.</p><div id="distribution"></div></div>
     <div class="panel distribution" aria-labelledby="aspects-title"><h3 id="aspects-title">Most mentioned product areas</h3><p>Number of distinct reviews per area in this batch.</p><div id="aspects"></div></div>
    </div>
   </section>
@@ -175,22 +184,41 @@ button,.button,select,input:not([type=file]):not([type=checkbox]){border-color:#
    <div class="workspace">
     <section class="list panel" aria-label="Issue groups">
      <div class="panel-head"><h3>Issue groups</h3><span id="result-count" class="meta"></span></div>
-     <div class="filters"><input type="search" id="query" placeholder="Search groups or reviews" aria-label="Search groups or reviews"><select id="filter" aria-label="Filter by feedback type"><option>All types</option></select></div>
+     <div class="filters"><input type="search" id="query" placeholder="Search groups or reviews" aria-label="Search groups or reviews"><select id="filter" aria-label="Filter by feedback type"><option>All types</option></select><select id="subcategory" aria-label="Filter by subcategory"><option value="">All subcategories</option></select></div>
      <p id="aspect-filter" class="active-filter" hidden></p><div id="groups"></div>
     </section>
     <section class="detail panel" aria-label="Group details" id="detail"><p class="empty">Select an issue group to inspect its evidence.</p></section>
    </div>
   </section>
-  <footer id="sample-source">
+  <footer>
+   <details id="classification-method">
+    <summary>How feedback is classified</summary>
+    <p>The taxonomy follows <a href="https://aclanthology.org/2026.aacl-long.230/" target="_blank" rel="noopener noreferrer">Jain and Anish (2026)</a>. Bug reports and feature requests use quality subcategories such as usability and performance. App satisfaction is marked satisfied or unsatisfied. Product topics, such as streaks and ads, are tracked separately.</p>
+    <p>This site uses its own text rules to assign labels and TF-IDF cosine similarity to group evidence. A review counts toward unclassified segments if at least one segment falls outside the rules.</p>
+   </details>
    <details id="sample-method">
     <summary>How the Duolingo sample was selected</summary>
     <p>We randomly sampled 40 reviews from each of the five star ratings in a historical <a href="https://github.com/Teenna-Pachika/info4360-duolingo-reviews" target="_blank" rel="noopener noreferrer">Duolingo Google Play review dataset</a>. We use this balanced batch to show feedback across the rating scale. Counts and proportions describe this batch. The source dataset has a different rating distribution.</p>
-    <p>The site uses keyword rules for labels and TF-IDF cosine similarity to group evidence. Review IDs on screen are local sample IDs. We screen review text for common contact details and links before including it.</p>
+    <p>Review IDs are local to the sample. We screen review text for common contact details and links before including it.</p>
    </details>
   </footer>
  </main>
  <script type="module">
-const kinds = ['Complaint','Feature request','Praise','Unclear'];
+const feedbackTypes = {
+ 'Bug report': ['Performance & stability','Usability','Supportability','Privacy & security','Sync & compatibility','Other'],
+ 'Feature request': ['Performance & stability','Usability','Supportability','Privacy & security','Sync & compatibility','Other'],
+ 'App satisfaction & feedback': ['Satisfied','Unsatisfied'],
+ 'Unclear': ['Unclassified'],
+};
+const kinds = Object.keys(feedbackTypes);
+const subtypes = [...new Set(Object.values(feedbackTypes).flat())];
+const technicalAreas = [
+ ['Privacy & security', /privacy|personal data|unauthori[sz]ed|encryption|security|data protection/i],
+ ['Sync & compatibility', /\bsync(?:s|ed|ing|hronization)?\b|backup|compatib|multiple devices|across devices|platform support/i],
+ ['Performance & stability', /\bcrash\w*\b|\b(?:lag|laggy|lagging|freezing|freezes|frozen|slow|slower|unresponsive)\b|load time|responsiveness|battery drain/i],
+ ['Supportability', /customer (?:support|service)|help cent[er]+|documentation|troubleshoot|contact support|live chat|support team/i],
+ ['Usability', /\binterface\b|navigation|accessib|screen reader|font size|layout|button|hard to (?:find|use|read)|difficult to (?:find|use|read)/i],
+];
 const moods = ['Positive','Negative','Neutral','Mixed'];
 const rules = [
  ['Speech recognition', /speech|microphone|pronunciation|voice|does not hear|doesn't hear/i],
@@ -201,7 +229,7 @@ const rules = [
  ['Energy and limits', /\benergy\b|\bhearts?\b|limited lives/i],
  ['Subscription and pricing', /subscription|premium|super duolingo|refund|billing|price|paywall/i],
  ['Answer checking', /correct answer|says i'm wrong|marked wrong|accept.*answer/i],
- ['Streaks', /\bstreaks?\b|streak freeze/i],
+ ['Streaks', /\bstreaks?\b|streak\s*freez/i],
  ['App design', /\binterface\b|app icon|user experience/i],
  ['Course selection', /course selection|language variety|languages to pick|\bchess\b|new course/i],
  ['Lesson content', /lesson|exercise|course|grammar|vocabulary|learning/i],
@@ -231,29 +259,40 @@ function parseCSV(csv) {
  return result;
 }
 function baseline(review){
- const rows=[];
+ const findings=[];
  const units=review.text.match(/[^.!?;]+[.!?;]*/g)||[review.text];
- for(const unit of units.flatMap(x=>x.split(/\b(?:but|however)\b/i))){
-  const evidence=unit.trim();if(!evidence)continue;
-  const tags=rules.filter(([,re])=>re.test(evidence)).map(([label])=>label);
-  const neg=/too many|too much|hate|broken|cannot|can't|does not|doesn't|bad|wrong|annoy|harder|fail|interrupt|out of hand|terrible|inappropriate|painful/i.test(evidence);
-  const pos=/\blove\b|\bgreat\b|\bgood\b|helpful|enjoy|excellent|amazing|useful|works well/i.test(evidence);
-  const ask=/please add|i wish|should add|would like|could you add|feature request/i.test(evidence);
-  const types=[...(neg?['Complaint']:[]),...(ask?['Feature request']:[]),...(pos?['Praise']:[])];
-  if(!types.length)types.push('Unclear');
-  const sentiment=neg&&pos?'Mixed':(neg?'Negative':pos?'Positive':'Neutral');
-  for(const aspect of (tags.length?tags:['Other'])) for(const type of types)
-    rows.push({aspect,type,sentiment,evidence});
+ for(const segment of units.flatMap(unit=>unit.split(/\b(?:but|however|on the other hand)\b/i))){
+  const evidence=segment.trim();
+  if(!evidence)continue;
+  const productAreas=rules.filter(([,pattern])=>pattern.test(evidence)).map(([label])=>label);
+  const qualityAreas=technicalAreas.filter(([,pattern])=>pattern.test(evidence)).map(([label])=>label);
+  const qualityTags=qualityAreas.length?qualityAreas:['Other'];
+  const request=/\b(?:please (?:add|include|improve|fix|bring|allow)|i wish|i (?:want|hope) (?:you|it)|should (?:add|include|allow|improve|fix|bring)|(?:could|can|would) you (?:add|include|improve|fix|bring|allow)|(?:can|could) include|would like|feature request|needs? to (?:add|include|update|improve|fix)|bring back)\b/i.test(evidence);
+  const bug=/\b(?:buggy|bugs?|crash(?:es|ed|ing)?|broken|glitch(?:es|y)?|stopped working|won['’]t (?:load|open|start|sync|respond)|(?:doesn['’]t|does not) (?:work|load|open|sync|hear|recognize)|(?:can['’]t|cannot) (?:open|load|start|log in|sign in|sync)|not responding|marked wrong|lost my streak|streak was reset|error(?: message| code)?)\b/i.test(evidence);
+  const negative=/\b(?:too many|too much|hate|useless|awful|worst|disappoint(?:ed|ing)?|annoy\w*|disgusting|bad|wrong|terrible|inappropriate|painful|out of hand|interrupt\w*|paywall)\b|\b(?:not|don['’]t|didn['’]t|do not)\s+(?:enjoy|like|love|good|helpful|useful)\b/i.test(evidence);
+  const positive=/\b(?:love|great|good|helpful|enjoy\w*|excellent|amazing|useful|nice|best|works well|effective)\b/i.test(evidence.replace(/\b(?:not|don['’]t|didn['’]t|do not|never)\s+(?:enjoy\w*|like|love|good|helpful|useful|effective)\b/gi,''));
+  const sentiment=positive&&negative?'Mixed':positive?'Positive':negative?'Negative':'Neutral';
+  const labels=[];
+  if(bug)for(const subtype of qualityTags)labels.push({type:'Bug report',subtype,sentiment});
+  if(request)for(const subtype of qualityTags)labels.push({type:'Feature request',subtype,sentiment});
+  if(positive)labels.push({type:'App satisfaction & feedback',subtype:'Satisfied',sentiment:'Positive'});
+  if(negative&&!bug&&!request)labels.push({type:'App satisfaction & feedback',subtype:'Unsatisfied',sentiment:'Negative'});
+  if(!labels.length)labels.push({type:'Unclear',subtype:'Unclassified',sentiment:'Neutral'});
+  for(const aspect of (productAreas.length?productAreas:['Other'])){
+   for(const label of labels)findings.push({...label,aspect,evidence});
+  }
  }
- return rows.slice(0,24);
+ if(!findings.length&&review.text.trim())findings.push({type:'Unclear',subtype:'Unclassified',sentiment:'Neutral',aspect:'Other',evidence:review.text.trim()});
+ // Preserve classified findings before retaining ambiguous fragments in long reviews.
+ return [...findings.filter(f=>f.type!=='Unclear'),...findings.filter(f=>f.type==='Unclear')].slice(0,24);
 }
 function attach(review,findings){
  if(!Array.isArray(findings)||findings.length>24)throw Error('Invalid findings.');
  const seen=new Set();
  return findings.map(f=>{
-   if(!aspects.includes(f.aspect)||!kinds.includes(f.type)||!moods.includes(f.sentiment)||typeof f.evidence!=='string'||!f.evidence.trim()||!review.text.includes(f.evidence))throw Error('A finding has invalid labels or an unsupported quote.');
+   if(!aspects.includes(f.aspect)||!kinds.includes(f.type)||!feedbackTypes[f.type].includes(f.subtype)||!moods.includes(f.sentiment)||typeof f.evidence!=='string'||!f.evidence.trim()||!review.text.includes(f.evidence))throw Error('A finding has invalid labels or an unsupported quote.');
    return {...f,reviewId:review.id,text:review.text,rating:review.rating};
- }).filter(f=>{const k=JSON.stringify([f.aspect,f.type,f.sentiment,f.evidence]);if(seen.has(k))return false;seen.add(k);return true;});
+ }).filter(f=>{const k=JSON.stringify([f.aspect,f.type,f.subtype,f.sentiment,f.evidence]);if(seen.has(k))return false;seen.add(k);return true;});
 }
 const stop=new Set('the a an it i in to is of on for and my are but so this was every very have from you me'.split(' '));
 const aliases={advertisements:'ad',advertisement:'ad',ads:'ad',commercials:'ad',lesson:'lesson',lessons:'lesson',interrupts:'interrupt',interruptions:'interrupt',interrupting:'interrupt',notifications:'notification',reminders:'notification',reminder:'notification',microphone:'speech',voice:'speech',pronunciation:'speech',recognition:'speech'};
@@ -269,12 +308,12 @@ function group(items, threshold=.23) {
   const similarity=j=>[...vec[i]].reduce((s,[w,v])=>s+v*(vec[j].get(w)||0),0);
   let best=null, score=-1;
   for(const g of groups){
-   if(g.aspect!==item.aspect||g.type!==item.type)continue;
+   if(g.aspect!==item.aspect||g.type!==item.type||g.subtype!==item.subtype)continue;
    const scores=g.indices.map(similarity);
    const average=scores.reduce((a,b)=>a+b,0)/scores.length;
    if(Math.min(...scores)>=threshold&&average>score){best=g;score=average;}
   }
-  if(!best){best={id:'G'+(groups.length+1),name:item.aspect,aspect:item.aspect,type:item.type,indices:[],items:[]};groups.push(best);}
+  if(!best){best={id:'G'+(groups.length+1),name:item.aspect,aspect:item.aspect,type:item.type,subtype:item.subtype,indices:[],items:[]};groups.push(best);}
   best.indices.push(i);best.items.push(item);
  });
  return groups.sort((a,b)=>count(b)-count(a)||a.id.localeCompare(b.id));
@@ -282,8 +321,8 @@ function group(items, threshold=.23) {
 const count=g=>new Set(g.items.map(x=>x.reviewId)).size;
 function exportCSV(groups){
  const safe=x=>{const v=String(x??'');return '"'+(/^[\s]*[=+\-@]|^[\r\n\t]/.test(v)?"'"+v:v).replaceAll('"','""')+'"';};
- const rows=groups.flatMap(g=>g.items.map(x=>[g.id,g.name,x.reviewId,x.rating,x.type,x.aspect,x.sentiment,x.evidence]));
- return [['group_id','group_name','review_id','rating','type','aspect','sentiment','evidence'],...rows].map(r=>r.map(safe).join(',')).join('\r\n');
+ const rows=groups.flatMap(g=>g.items.map(x=>[g.id,g.name,x.reviewId,x.rating,x.type,x.subtype,x.aspect,x.sentiment,x.evidence]));
+ return [['group_id','group_name','review_id','rating','type','subcategory','aspect','sentiment','evidence'],...rows].map(r=>r.map(safe).join(',')).join('\r\n');
 }
 
 const demo = [
@@ -1293,19 +1332,24 @@ const get=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 let groups=[], active=null, total=0, seq=0, selectedAspect='';
 const filter=get('filter');
+const subtypeFilter=get('subcategory');
 const query=get('query');
 for(const name of kinds)filter.append(el('option',name));
 function status(message,error=false){const n=get('status');n.textContent=message;n.classList.toggle('error',error);}
 function load(reviews,findings,message,{isDemo=false}={}){
  get('sample-method').hidden=!isDemo;
  total=reviews.length;groups=group(findings);
- const firstIssue=groups.find(g=>g.type==='Complaint'&&g.aspect!=='Other'&&count(g)>1);
- active=(firstIssue||groups[0])?.id;filter.value='All types';query.value='';selectedAspect='';status(message);render();
+ const firstIssue=groups.find(g=>g.type==='Bug report'&&g.aspect!=='Other');
+ active=(firstIssue||groups[0])?.id;filter.value='All types';subtypeFilter.value='';query.value='';selectedAspect='';status(message);render();
 }
 function render(focusId){
+ const currentSubtype=subtypeFilter.value;
+ const allowedSubtypes=feedbackTypes[filter.value]||subtypes;
+ subtypeFilter.replaceChildren(new Option('All subcategories',''),...allowedSubtypes.map(name=>new Option(name,name)));
+ subtypeFilter.value=allowedSubtypes.includes(currentSubtype)?currentSubtype:'';
  const summary=get('counts');summary.replaceChildren();
  const distinct=type=>count({items:groups.filter(g=>g.type===type).flatMap(g=>g.items)});
- const stats=[[total,'Reviews analyzed'],[groups.length,'Issue groups'],[distinct('Complaint'),'Reviews with complaints'],[distinct('Unclear'),'Reviews with unclear feedback']];
+ const stats=[[total,'Reviews analyzed'],[groups.length,'Issue groups'],[distinct('Bug report'),'Reviews reporting bugs'],[distinct('Unclear'),'Reviews with unclassified segments']];
  for(const [number,label] of stats){
   const n=el('div',undefined,'stat');n.append(el('strong',String(number)),label);summary.append(n);
  }
@@ -1319,7 +1363,7 @@ function render(focusId){
   const fill=el('span',undefined,'fill');
   fill.style.width=(total?100*value/total:0)+'%';track.append(fill);
   button.append(el('span',name),track,el('span',String(value),'bar-value'));
-  button.onclick=()=>{filter.value=filter.value===name?'All types':name;render();Array.from(chart.children).find(node=>node.dataset.type===name)?.focus();};
+  button.onclick=()=>{filter.value=filter.value===name?'All types':name;subtypeFilter.value='';render();Array.from(chart.children).find(node=>node.dataset.type===name)?.focus();};
   chart.append(button);
  }
  const aspectPanel=get('aspects');aspectPanel.replaceChildren();
@@ -1342,19 +1386,20 @@ function render(focusId){
   button.onclick=()=>{selectedAspect=selectedAspect===name?'':name;render();[...aspectPanel.children].find(node=>node.dataset.aspect===name)?.focus();};
   aspectPanel.append(button);
  }
- get('reset').hidden=!(selectedAspect||query.value||filter.value!=='All types');
+ get('reset').hidden=!(selectedAspect||query.value||subtypeFilter.value||filter.value!=='All types');
  const aspectFilter=get('aspect-filter');aspectFilter.hidden=!selectedAspect;aspectFilter.textContent=selectedAspect;
  const list=get('groups');list.replaceChildren();
  const term=query.value.trim().toLowerCase();
  const visible=groups.filter(g=>(filter.value==='All types'||g.type===filter.value)&&
+   (!subtypeFilter.value||g.subtype===subtypeFilter.value)&&
    (!selectedAspect||g.items.some(item=>item.aspect===selectedAspect))&&
-   (!term||[g.name,g.type,g.aspect,...g.items.flatMap(item=>[item.reviewId,item.text])].some(value=>value.toLowerCase().includes(term))));
+   (!term||[g.name,g.type,g.subtype,g.aspect,...g.items.flatMap(item=>[item.reviewId,item.text])].some(value=>value.toLowerCase().includes(term))));
  get('result-count').textContent=visible.length+' of '+groups.length;
  if(!visible.some(g=>g.id===active))active=visible[0]?.id;
  if(!visible.length)list.append(el('p',total?'No groups match this filter.':'Load reviews to get started.','empty'));
  for(const g of visible){
   const b=el('button',undefined,'group');b.dataset.id=g.id;b.setAttribute('aria-pressed',String(g.id===active));
-  const label=el('span');label.append(el('strong',g.name),el('small',g.type));
+  const label=el('span');label.append(el('strong',g.name),el('small',g.type+' · '+g.subtype));
   b.append(label,el('span',count(g)+(count(g)===1?' review':' reviews'),'badge'));
   b.onclick=()=>{active=g.id;render(g.id);};list.append(b);
  }
@@ -1366,12 +1411,12 @@ const action=(label,fn)=>{const b=el('button',label);b.onclick=fn;return b;};
 function show(g){
  const d=get('detail');d.replaceChildren();
  if(!g){d.append(el('p','Select an issue group to inspect its evidence.','empty'));return;}
- d.append(el('h2',g.name),el('span',g.type+' · '+count(g)+(count(g)===1?' distinct review':' distinct reviews'),'meta'));
+ d.append(el('h2',g.name),el('span',g.type+' · '+g.subtype+' · '+count(g)+(count(g)===1?' distinct review':' distinct reviews'),'meta'));
  const edit=el('details',undefined,'edit');edit.append(el('summary','Edit this group'));
  const controls=el('div',undefined,'controls');
  const name=el('input');name.value=g.name;name.maxLength=80;name.setAttribute('aria-label','Group name');
  controls.append(name,action('Rename',()=>{if(name.value.trim()){g.name=name.value.trim();render();status('Group renamed.');}}));
- const alternatives=groups.filter(x=>x!==g&&x.type===g.type);
+ const alternatives=groups.filter(x=>x!==g&&x.type===g.type&&x.subtype===g.subtype);
  if(alternatives.length){
   const pick=el('select');pick.setAttribute('aria-label','Group to merge into');pick.append(el('option','Select destination'));
   pick.options[0].value='';
@@ -1394,10 +1439,11 @@ function show(g){
 get('sample').onclick=()=>{
  seq++;
  load(demo,demo.flatMap(review=>attach(review,baseline(review))),
-   'Duolingo · '+demo.length+' reviews · Keyword-based analysis',{isDemo:true});
+   'Duolingo · '+demo.length+' reviews · Rule-based classification',{isDemo:true});
 };
-get('reset').onclick=()=>{selectedAspect='';query.value='';filter.value='All types';render();query.focus();};
-filter.onchange=()=>render();
+get('reset').onclick=()=>{selectedAspect='';query.value='';filter.value='All types';subtypeFilter.value='';render();query.focus();};
+filter.onchange=()=>{subtypeFilter.value='';render();};
+subtypeFilter.onchange=()=>{render();subtypeFilter.focus();};
 query.oninput=()=>render();
 get('file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;const request=++seq;e.target.value='';
